@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <!-- [V5] Sin esta línea, el móvil muestra la página en miniatura.
+         "resizes-content" hace que el teclado no tape lo que se escribe. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+    <meta name="Author" content="(c) Pmartimor"/>
+    <title>Transponer Acordes de Canciones</title>
+
+    <style>
+        /* [V5] Hoja de estilos rehecha para móvil y tablet.
+           La página ocupa la pantalla justa: arriba el título, en medio la canción
+           (lo único que se desplaza) y abajo los botones, siempre a mano. */
+        :root {
+            --letra: 18px;   /* tamaño de la canción; lo cambian los botones Letra − y Letra + */
+        }
+
+        * { box-sizing: border-box; }
+
+        /* "hidden" manda sobre cualquier otro display */
+        [hidden] { display: none !important; }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            -webkit-text-size-adjust: 100%; /* que el móvil no agrande el texto por su cuenta */
+            text-size-adjust: 100%;
+        }
+
+        #app {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 8px;
+            height: 100vh;   /* para navegadores antiguos */
+            height: 100dvh;  /* descuenta la barra de direcciones del móvil */
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        #cabecera {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #fileNameDisplay {
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        /* Zona de la canción (con el panel de errores encima) y zona de botones */
+        #zonaCancion {
+            flex: 1 1 0;
+            min-height: 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #mandos { display: grid; gap: 8px; }
+
+        /* La canción: editor y vista de lectura ocupan el mismo hueco */
+        #cancion, #lectura {
+            flex: 1 1 0;
+            min-height: 0;
+            width: 100%;
+            margin: 0;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            overflow: auto;
+            font-family: 'Courier New', monospace;
+            font-size: var(--letra);
+            line-height: 1.25;
+        }
+
+        /* En pantallas táctiles, la letra de ancho fijo propia de Android, más gruesa */
+        @media (pointer: coarse) {
+            #cancion, #lectura { font-family: monospace; }
+        }
+
+        /* Las líneas largas NO se parten al editar: se desplazan hacia un lado.
+           Si se partieran, los acordes perderían su sílaba. */
+        #cancion {
+            font-weight: bold;
+            white-space: pre;
+            resize: none;
+        }
+
+        /* Barra vertical siempre presente: así el ancho medido no cambia al llenarse */
+        #lectura { white-space: pre; overflow-y: scroll; }
+        #lectura .pareja { margin-bottom: 0.35em; }
+        #lectura .lectura-acordes { font-weight: bold; color: #0b3d91; }
+
+        /* Panel de errores de espaciado: que nunca tape toda la canción */
+        #errorContainer {
+            flex: 0 0 auto;
+            max-height: 40vh;
+            overflow: auto;
+        }
+
+        /* Botones: grandes para el dedo (48 px de alto) y con su nombre escrito */
+        .button {
+            min-height: 48px;
+            padding: 4px 12px;
+            background-color: #191970;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            touch-action: manipulation; /* evita el zoom al pulsar dos veces seguidas */
+        }
+
+        .button:active { background-color: #409090; }
+
+        /* Solo con ratón: en táctil el color se quedaría "pegado" tras pulsar */
+        @media (hover: hover) {
+            .button:hover { background-color: #409090; }
+        }
+
+        .button-container {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .button-container .button { padding: 4px 2px; }
+        .button .icono { display: block; font-size: 18px; line-height: 1.2; }
+
+        /* En tablet y ordenador hay sitio: la segunda fila está siempre a la vista */
+        #masOpciones { visibility: hidden; }
+
+        footer { font-size: 0.75em; text-align: center; }
+
+        /* MÓVIL (vertical: poco ancho; apaisado: poco alto) */
+        @media (max-width: 599px), (max-height: 499px) {
+            #app { padding: 4px; gap: 4px; }
+            .button { font-size: 13px; }
+            .button-container { gap: 4px; }
+            #cancion, #lectura { padding: 6px; }
+            #masOpciones { visibility: visible; }
+            #barraMas:not(.abierta) { display: none; }  /* se abre con el botón Más */
+            footer { display: none; }
+            #mandos { gap: 4px; }
+        }
+
+        /* MÓVIL APAISADO: los botones pasan a la derecha, donde los versos no suelen
+           llegar, y la canción aprovecha todo el alto de la pantalla */
+        @media (max-height: 499px) and (orientation: landscape) {
+            #app {
+                max-width: none;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 124px;
+                grid-template-rows: auto minmax(0, 1fr);
+                grid-template-areas: "cancion cabecera" "cancion mandos";
+            }
+            #zonaCancion { grid-area: cancion; }
+            #cabecera { grid-area: cabecera; flex-direction: column; align-items: stretch; gap: 2px; }
+            #fileNameDisplay {
+                font-size: 12px;
+                max-height: 2.4em;   /* dos líneas como mucho */
+                line-height: 1.2;
+                overflow: hidden;
+            }
+            #mandos { grid-area: mandos; overflow-y: auto; align-content: start; }
+            .button-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        /* Para impresión */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            #printArea {
+                display: block !important;
+                font-family: 'Courier New', monospace;
+                white-space: pre-wrap;
+                width: 100%;
+            }
+
+            #printArea .chord-line {
+                font-weight: bold;
+                margin-top: 10px;
+            }
+
+            #printArea .lyrics-line {
+                font-weight: normal;
+                margin-bottom: 5px;
+            }
+        }
+
+        /* Ocultar área de impresión cuando no se está imprimiendo */
+        #printArea {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="no-print" id="app">
+        <input type="file" id="fileInput" style="display:none;" accept=".txt,text/plain" />
+        <div id="cabecera">
+            <button class="button" id="fileInputButton">📁 Abrir</button>
+            <span id="fileNameDisplay"></span>
+        </div>
+
+        <div id="zonaCancion">
+        <!-- Editor: aquí está siempre el texto verdadero de la canción -->
+        <textarea id="cancion" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Canción"></textarea>
+        <!-- [V5] Vista de lectura: solo muestra lo que hay en el editor -->
+        <div id="lectura" tabindex="0" hidden></div>
+        </div>
+
+        <div id="mandos">
+        <!-- [V5] Fila principal: lo que se usa mientras se canta -->
+        <div class="button-container">
+            <button class="button" id="disminuir" title="Bajar medio tono"><span class="icono">⬇️</span>Bajar</button>
+            <button class="button" id="aumentar" title="Subir medio tono"><span class="icono">⬆️</span>Subir</button>
+            <button class="button" id="letraMenos" title="Letra más pequeña"><span class="icono">A−</span>Letra −</button>
+            <button class="button" id="letraMas" title="Letra más grande"><span class="icono">A+</span>Letra +</button>
+            <button class="button" id="cambiarVista" title="Cambiar entre leer y editar"></button>
+            <button class="button" id="masOpciones" aria-expanded="false" title="Más opciones"><span class="icono">☰</span>Más</button>
+        </div>
+
+        <!-- [V5] Segunda fila: en el móvil se abre con el botón Más -->
+        <div class="button-container" id="barraMas">
+            <button class="button" id="cambioMT" title="Moderno a Tradicional"><span class="icono">🎵</span>M→T</button>
+            <button class="button" id="cambioTM" title="Tradicional a Moderno"><span class="icono">🎵</span>T→M</button>
+            <button class="button" id="save" title="Guardar"><span class="icono">💾</span>Guardar</button>
+            <button class="button" id="salir" title="Limpiar"><span class="icono">🗑️</span>Limpiar</button>
+            <button class="button" id="ayuda" title="Ayuda"><span class="icono">❓</span>Ayuda</button>
+            <button class="button" id="imprimir" title="Imprimir"><span class="icono">🖨️</span>Imprimir</button>
+        </div>
+        </div>
+
+        <footer>Chord Transposition (c) Pmartimor</footer>
+    </div>
+
+    <!-- Área especial para impresión -->
+    <div id="printArea"></div>
+
+    <script>
+// =====================================================================
+//  REGISTRO DE CAMBIOS
+// ---------------------------------------------------------------------
+//  Para encontrar un cambio, busca (Ctrl+F) su etiqueta: [V4], [V5] o [V6].
+//
+//  [V4] Corrección de fallos (26-12-2026)
+//    Secciones 1 y 5 : las notas son números y se transponen con mod 12;
+//                      antes había seis tablas paralelas (ACORDES).
+//    Sección 2       : el acorde se reconoce entero, con bajo (C/G) y paréntesis.
+//    Sección 3       : distingue "mi Señor" (letra) de "mi  sol" (acordes).
+//    Sección 4       : elige sostenido o bemol según la tonalidad.
+//    Secciones 7 y 9 : cada acorde conserva su columna; avisa si no cabe.
+//    Sección 10      : lee archivos ANSI, la ayuda ya no borra la canción
+//                      y se pregunta antes de perder cambios.
+//    Sin cambios     : separación en sílabas (sección 8).
+//
+//  [V5] Móvil y tablet (26-12-2026)
+//    Estilos y HTML  : rehechos; botones grandes, con nombre, siempre a mano (abajo;
+//                      a la derecha en el móvil apaisado).
+//    Sección 11      : NUEVA. Vista de lectura y tamaño de la letra.
+//    Sección 10      : abrir, ayuda y guardar, adaptados a la vista de lectura.
+//    Sección 12      : botones nuevos (antes era la sección 11).
+//    La forma de transponer (secciones 1 a 9) es la de la V4.
+//
+//  [V6] Publicación en la web (26-12-2026)
+//    Final del código: registro de sw.js, que permite abrirla sin conexión.
+//    Texto de ayuda  : el ejemplo es ahora un texto propio.
+// =====================================================================
+
+// =====================================================================
+//  1. LAS NOTAS, COMO NÚMEROS   [V4]
+// ---------------------------------------------------------------------
+//  Cada nota es un número del 0 al 11 (clases de resto módulo 12):
+//    Do=0  Do#=1  Re=2  Re#=3  Mi=4  Fa=5  Fa#=6  Sol=7  Sol#=8  La=9  La#=10  Si=11
+//  Transponer es sumar semitonos:  (nota + n) mod 12
+//  Así no hacen falta tablas de "subir" y "bajar" para cada acorde.
+// =====================================================================
+const NATURALES = [
+    // valor, nombre moderno (M), nombre tradicional (T)
+    { valor: 0,  M: 'C', T: 'DO'  },
+    { valor: 2,  M: 'D', T: 'RE'  },
+    { valor: 4,  M: 'E', T: 'MI'  },
+    { valor: 5,  M: 'F', T: 'FA'  },
+    { valor: 7,  M: 'G', T: 'SOL' },
+    { valor: 9,  M: 'A', T: 'LA'  },
+    { valor: 11, M: 'B', T: 'SI'  }
+];
+
+// El resto de la división en JavaScript puede salir negativo (-1 % 12 = -1).
+// Esta función devuelve siempre un valor entre 0 y 11.
+function mod12(n) {
+    return ((n % 12) + 12) % 12;
+}
+
+// =====================================================================
+//  2. CÓMO SE RECONOCE UN ACORDE   [V4]
+// ---------------------------------------------------------------------
+//  Un acorde es:  RAÍZ + alteración (# o b) + sufijo + bajo opcional (/SOL)
+//  Se exige que el acorde esté entero: "Am7" lo es, "Amén" no, porque
+//  después de "Am" sigue habiendo letras.
+// =====================================================================
+const RAIZ = '[A-G]|DO|RE|MI|FA|SOL|LA|SI|Do|Re|Mi|Fa|Sol|La|Si|do|re|mi|fa|sol|la|si';
+const SUFIJO = '(?:maj|Maj|MAJ|min|Min|MIN|dim|Dim|DIM|aug|Aug|AUG|sus|Sus|SUS|add|Add|ADD|alt|m|M|[°ºªø△Δ+\\-#b\\d(),*]|\\/(?=\\d))*';
+
+// Grupos: 1 raíz, 2 alteración, 3 sufijo, 4 raíz del bajo, 5 alteración del bajo.
+const CUERPO = `(${RAIZ})([#b]?)(${SUFIJO})(?:\\/(${RAIZ})([#b]?)(?!\\p{L}))?`;
+
+// La marca "y" obliga a que el acorde empiece justo en la posición indicada;
+// la "u" permite usar \p{L} (cualquier letra, también con tilde o eñe).
+// Caso normal: detrás del acorde no sigue ninguna letra, número ni sostenido.
+const RE_ACORDE = new RegExp(CUERPO + '(?![\\p{L}\\d#])', 'uy');
+// Caso especial: detrás viene otro acorde pegado, como en "siMI" o "DO7DO#".
+const RE_ACORDE_PEGADO = new RegExp(CUERPO + `(?=(?:${RAIZ})(?!\\p{Ll}))`, 'uy');
+
+function esLetra(ch) {
+    return ch !== undefined && /\p{L}/u.test(ch);
+}
+
+// Devuelve los acordes que hay en un texto, con su posición.
+function buscarAcordes(texto) {
+    const encontrados = [];
+    let i = 0;
+    let finAnterior = -1; // dónde acabó el último acorde encontrado
+    while (i < texto.length) {
+        // Un acorde no puede empezar a mitad de palabra, salvo que vaya pegado a otro
+        if (i === finAnterior || !esLetra(texto[i - 1])) {
+            RE_ACORDE.lastIndex = RE_ACORDE_PEGADO.lastIndex = i;
+            let m = RE_ACORDE.exec(texto);
+            if (!m) {
+                m = RE_ACORDE_PEGADO.exec(texto);
+                // "siMI" son dos acordes; "LADO" o "MIRE" son palabras en mayúsculas
+                if (m && !/^[\p{Ll}\d#)]\p{Lu}/u.test(texto.slice(i + m[0].length - 1))) m = null;
+            }
+            if (m) {
+                encontrados.push({
+                    pos: i, fin: i + m[0].length, texto: m[0],
+                    raiz: m[1], alteracion: m[2], sufijo: m[3],
+                    bajo: m[4] || '', alteracionBajo: m[5] || ''
+                });
+                i = finAnterior = i + m[0].length;
+                continue;
+            }
+        }
+        i++;
+    }
+    return encontrados;
+}
+
+// 'M' si la raíz está en cifrado moderno (una sola letra), 'T' si es tradicional
+function cifradoDeRaiz(raiz) {
+    return raiz.length === 1 ? 'M' : 'T';
+}
+
+// Número (0-11) de una nota escrita, por ejemplo valorNota('SI', 'b') = 10
+function valorNota(raiz, alteracion) {
+    const nombre = raiz.toUpperCase();
+    const natural = NATURALES.find(n => n.M === nombre || n.T === nombre);
+    const ajuste = alteracion === '#' ? 1 : alteracion === 'b' ? -1 : 0;
+    return mod12(natural.valor + ajuste);
+}
+
+// En tradicional, la minúscula significa menor ("la" = Am)
+function esMinusculaTradicional(raiz) {
+    return raiz.length > 1 && raiz === raiz.toLowerCase();
+}
+
+// El sufijo empieza por la "m" de menor (pero no por la de "maj7")
+const RE_MENOR = /^(?:min|m(?!aj))/;
+
+// =====================================================================
+//  3. ¿LÍNEA DE ACORDES O DE LETRA?   [V4]
+// ---------------------------------------------------------------------
+//  "la", "mi", "si", "sol", "a" y "e" son acordes, pero también palabras.
+//  Cuando una línea solo tiene de esos, no basta con contarlos: se mira
+//  además si la línea de encima ya es de acordes (entonces esta es su letra).
+// =====================================================================
+const RE_AMBIGUO = /^(?:a|e|la|mi|si|sol)$/i;
+
+// Anotaciones que pueden acompañar a los acordes sin ser letra: "Intro:", "bis", "x2"...
+const RE_ANOTACION = /^(?:.*:|\(?(?:bis|intro|coda|x\d+|\d+x|n\.?c\.?)[).,]*)$/i;
+
+function clasificarLinea(linea, anteriorEsAcordes) {
+    const trozos = linea.trim().split(/\s+/);
+    if (!linea.trim()) return false;
+
+    let acordes = 0, seguros = 0, palabras = 0;
+    const cifrados = new Set();
+    for (const trozo of trozos) {
+        const hallados = buscarAcordes(trozo);
+        // Letras que quedan al quitar los acordes: si quedan, el trozo es una palabra
+        let resto = trozo;
+        hallados.slice().reverse().forEach(a => {
+            resto = resto.slice(0, a.pos) + resto.slice(a.fin);
+        });
+        if (hallados.length && !/\p{L}/u.test(resto)) {
+            acordes++;
+            hallados.forEach(a => cifrados.add(cifradoDeRaiz(a.raiz)));
+            const limpio = trozo.replace(/^[^\p{L}]+|[^\p{L}#\d]+$/gu, '');
+            if (!RE_AMBIGUO.test(limpio)) seguros++;
+        } else if (/\p{L}/u.test(trozo) && !RE_ANOTACION.test(trozo)) {
+            palabras++;
+        }
+    }
+    if (acordes === 0) return false;
+
+    // Con algún acorde inconfundible (Em, SOL7, DO...) basta con que sean mayoría
+    if (seguros > 0) {
+        return anteriorEsAcordes ? acordes > palabras : acordes >= palabras;
+    }
+
+    // Desde aquí, todos los "acordes" podrían ser palabras corrientes
+    if (palabras > 0) {
+        // "mi Señor" es letra; "SOL      DA      SOL" (con una errata) son acordes
+        const bienSeparados = !/\S\s\S/.test(linea);
+        return bienSeparados && !anteriorEsAcordes && acordes >= palabras;
+    }
+    if (cifrados.size > 1) return false;     // "A la" mezcla cifrados: es letra
+    if (!anteriorEsAcordes) return true;
+    // Debajo de unos acordes: "la la la" es letra; "LA  MI" o "La  Mi" son acordes
+    const enMayusculas = trozos.every(t => t === t.toUpperCase());
+    const inicialesMayusculas = trozos.length > 1 && trozos.every(t => /^[^\p{L}]*\p{Lu}/u.test(t));
+    return enMayusculas || inicialesMayusculas;
+}
+
+// Devuelve una lista paralela a las líneas: true = acordes, false = letra o en blanco
+function clasificarLineas(lineas) {
+    const resultado = [];
+    lineas.forEach((linea, i) => {
+        resultado.push(clasificarLinea(linea, i > 0 && resultado[i - 1]));
+    });
+    return resultado;
+}
+
+// =====================================================================
+//  4. ¿SOSTENIDO O BEMOL?   [V4]
+// ---------------------------------------------------------------------
+//  La#  y Sib suenan igual, pero se escribe uno u otro según la tonalidad.
+//  Se estima la tonalidad de la canción y se usa el círculo de quintas:
+//    Fa Do Sol Re La Mi Si | Fa# Do# Sol# Re# La#
+//    -1  0  1   2  3  4  5 |  6   7   8    9   10
+// =====================================================================
+
+// Posición de cada tonalidad mayor en el círculo (índice = nota 0-11).
+// Coincide con su armadura: 2 = dos sostenidos, -3 = tres bemoles.
+const ARMADURA = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
+
+// Posición de las cinco teclas negras escritas como sostenido
+const QUINTAS_SOSTENIDO = { 6: 6, 1: 7, 8: 8, 3: 9, 10: 10 };
+
+function esMenor(acorde) {
+    return esMinusculaTradicional(acorde.raiz) || RE_MENOR.test(acorde.sufijo);
+}
+
+// Tonalidad mayor (o su relativa menor) en la que encajan mejor los acordes
+function estimarTonalidad(acordes) {
+    if (!acordes.length) return 0;
+    const datos = acordes.map(a => ({
+        nota: valorNota(a.raiz, a.alteracion),
+        menor: esMenor(a)
+    }));
+    const puntuar = (tono, d) => {
+        const grado = mod12(d.nota - tono);
+        if (d.menor) return [2, 4, 9].includes(grado) ? 2 : 0;   // ii, iii, vi
+        if ([0, 5, 7].includes(grado)) return 2;                 // I, IV, V
+        return grado === 4 ? 1 : 0;                              // III: dominante del modo menor
+    };
+    const esTonica = (tono, d) => mod12(d.nota - tono) === (d.menor ? 9 : 0);
+
+    let mejor = 0, mejorPuntos = -1;
+    // Se empieza a probar por la nota del primer acorde: así, los empates se
+    // resuelven igual en todos los tonos y subir y bajar es reversible.
+    for (let i = 0; i < 12; i++) {
+        const tono = mod12(datos[0].nota + i);
+        let puntos = datos.reduce((suma, d) => suma + puntuar(tono, d), 0);
+        if (esTonica(tono, datos[0])) puntos += 3;                  // suele empezar en la tónica
+        if (esTonica(tono, datos[datos.length - 1])) puntos += 4;   // y casi siempre acaba en ella
+        if (puntos > mejorPuntos) {
+            mejorPuntos = puntos;
+            mejor = tono;
+        }
+    }
+    return mejor;
+}
+
+// Escribe una nota (0-11) en el cifrado pedido.
+// "modelo" es la raíz original: se respeta su estilo (DO, Do o do).
+function escribirNota(valor, cifrado, armadura, modelo) {
+    let natural = NATURALES.find(n => n.valor === valor);
+    let alteracion = '';
+    if (!natural) {
+        const conSostenido = QUINTAS_SOSTENIDO[valor] <= armadura + 8;
+        alteracion = conSostenido ? '#' : 'b';
+        natural = NATURALES.find(n => n.valor === mod12(valor + (conSostenido ? -1 : 1)));
+    }
+    return aplicarEstilo(natural[cifrado], modelo) + alteracion;
+}
+
+function aplicarEstilo(nombre, modelo) {
+    if (nombre.length === 1 || modelo.length === 1) return nombre;
+    if (modelo === modelo.toLowerCase()) return nombre.toLowerCase();
+    if (modelo === modelo.toUpperCase()) return nombre;
+    return nombre[0] + nombre.slice(1).toLowerCase();
+}
+
+// =====================================================================
+//  5. CONVERTIR UN ACORDE   [V4]
+// =====================================================================
+
+// Sube o baja "semitonos"; el sufijo se queda como está y el bajo también se mueve
+function transportarAcorde(a, semitonos, armadura) {
+    const mover = (raiz, alteracion) => escribirNota(
+        mod12(valorNota(raiz, alteracion) + semitonos), cifradoDeRaiz(raiz), armadura, raiz);
+    return mover(a.raiz, a.alteracion) + a.sufijo +
+        (a.bajo ? '/' + mover(a.bajo, a.alteracionBajo) : '');
+}
+
+// Cambia de cifrado conservando la alteración tal como estaba escrita
+function cambiarCifrado(a, destino) {
+    const traducir = raiz => cifradoDeRaiz(raiz) === destino
+        ? raiz
+        : NATURALES.find(n => n.M === raiz || n.T === raiz.toUpperCase())[destino];
+
+    let raiz = traducir(a.raiz);
+    let sufijo = a.sufijo;
+    if (cifradoDeRaiz(a.raiz) !== destino) {
+        if (destino === 'T' && RE_MENOR.test(sufijo)) {
+            // Am7 -> la7 : la "m" pasa a ser la minúscula
+            raiz = raiz.toLowerCase();
+            sufijo = sufijo.replace(RE_MENOR, '');
+        } else if (destino === 'M' && esMinusculaTradicional(a.raiz) &&
+                   !RE_MENOR.test(sufijo) && !/^dim/i.test(sufijo)) {
+            // la7 -> Am7 ; pero "lam" ya lleva su "m" y no se repite
+            sufijo = 'm' + sufijo;
+        }
+    }
+    return raiz + a.alteracion + sufijo +
+        (a.bajo ? '/' + traducir(a.bajo) + a.alteracionBajo : '');
+}
+
+// =====================================================================
+//  6. ESTADO DE LA APLICACIÓN Y ELEMENTOS DE LA PÁGINA
+// =====================================================================
+const estado = {
+    cifradoActual: '',
+    esAyuda: false,
+    textoGuardado: '',      // última versión abierta o guardada (para saber si hay cambios)
+    cancionEnEspera: null,  // la canción, mientras se consulta la ayuda
+    leyendo: false,         // [V5] true = vista de lectura, false = editor
+    letra: 18               // [V5] tamaño de letra en píxeles
+};
+
+const elementos = {
+    textarea: document.getElementById('cancion'),
+    fileInput: document.getElementById('fileInput'),
+    fileNameDisplay: document.getElementById('fileNameDisplay'),
+    printArea: document.getElementById('printArea'),
+    lectura: document.getElementById('lectura') // [V5]
+};
+
+// Texto de ayuda
+const TEXTO_AYUDA = '============= AYUDA ============\n\n(Pulsa otra vez el botón [❓] para volver a tu canción)\n\n1) Selecciona una canción con el botón [📁]\n\n2) El archivo que contiene una canción con sus acordes deberá cumplir estas condiciones:\n→ Ha de ser un archivo de texto plano (un TXT editado con el bloc de notas o una herramienta equivalente)\n→ El título de canción irá en el nombre del archivo de la forma: NombreCancion.txt (no puede ir dentro del archivo de texto)\n→ La primera línea y todas las impares siguientes serán para poner los acordes, y en las líneas pares irá la letra de la canción.\n→ Conviene dejar dos o tres espacios entre acordes. Si al transponer no caben, el programa avisa y ofrece corregirlo: separa las palabras o parte una por sílabas (ejemplo: Se-ñor).\n→ Para ver bien la posición de los acordes encima de las sílabas correspondientes de la letra de la canción, se deberá escribir con un tipo de letra monoespacio (cada letra ocupa un espacio, como courier, liberation mono, etc.)\n→ Si una línea de letra de canción no tiene acordes, habrá que dejar en blanco (salto de línea) la línea superior que corresponde a los acordes, como sucede por ejemplo, al poner Estribillo para hacer referencia al estribillo de la canción, o simplemente cuando esa línea de texto arrastre el acorde de la anterior y sea necesario ponerla (líneas impares siempre para acordes y pares para letra).\n\n3) Para aumentar medio tono los acordes pulsaremos sobre el botón [Subir] y para disminuir medio tono sobre el botón [Bajar].\n\n4) Podemos editar la canción y guardarla con el nombre que queramos, para ello pulsaremos sobre el botón [Guardar].\n\n5) Para limpiar la pantalla y cargar otra canción, pulsaremos el botón [Limpiar].\n\n6) Para cambiar de formato de acorde tradicional a moderno y viceversa están los botones [T→M] y [M→T]\n\n7) El botón [Leer] muestra la canción ajustada al ancho de la pantalla, y [Editar] permite cambiar el texto. Con [Letra −] y [Letra +] se cambia el tamaño. En el móvil, el resto de botones aparece al pulsar [Más].\n\n8) Ejemplo de canción:\nFA7\nHoy cantamos juntos\n           SOL7(13)\nesta melodía\n\nque nos acompaña\n             sol7\ndesde la mañana\n         DO7(9-)\nhasta que se vaya\n       la7(11)\nla luz del día.';
+
+// Cifrado de la canción: el de la mayoría de sus acordes
+function verificarCifrado() {
+    const lineas = elementos.textarea.value.split('\n');
+    let tradicionales = 0, modernos = 0;
+    acordesDeLaCancion(lineas, clasificarLineas(lineas)).forEach(a => {
+        if (cifradoDeRaiz(a.raiz) === 'T') tradicionales++; else modernos++;
+    });
+    return tradicionales > modernos ? 'T' : 'M';
+}
+
+function acordesDeLaCancion(lineas, esAcordes) {
+    return lineas.flatMap((linea, i) => esAcordes[i] ? buscarAcordes(linea) : []);
+}
+
+// =====================================================================
+//  7. CONVERTIR LA CANCIÓN SIN MOVER LOS ACORDES DE SU SÍLABA   [V4]
+// =====================================================================
+
+// Prepara la función que convierte cada acorde.
+//   ad = 1 sube medio tono, ad = -1 lo baja, ad = 0 cambia de cifrado
+function crearConversor(ad, lineas, esAcordes) {
+    if (ad === 0) {
+        const destino = estado.cifradoActual === 'T' ? 'M' : 'T';
+        return a => cambiarCifrado(a, destino);
+    }
+    const tonalidad = estimarTonalidad(acordesDeLaCancion(lineas, esAcordes));
+    const armadura = ARMADURA[mod12(tonalidad + ad)];
+    return a => transportarAcorde(a, ad, armadura);
+}
+
+// Trocea una línea de acordes en piezas con su columna, ya convertidas.
+// Dos acordes pegados ("siMI") cuentan como dos piezas.
+function piezasDeLinea(linea, convertir) {
+    const piezas = [];
+    for (const m of linea.matchAll(/\S+/g)) {
+        const acordes = buscarAcordes(m[0]);
+        // Puntos donde un acorde empieza justo donde acaba otro que termina en letra o número
+        const cortes = acordes.filter((a, k) => k > 0 && acordes[k - 1].fin === a.pos).map(a => a.pos);
+        const limites = [0, ...cortes, m[0].length];
+        for (let k = 0; k < limites.length - 1; k++) {
+            const desde = limites[k], hasta = limites[k + 1];
+            let nuevo = '', cursor = desde;
+            acordes.filter(a => a.pos >= desde && a.pos < hasta).forEach(a => {
+                nuevo += m[0].slice(cursor, a.pos) + convertir(a);
+                cursor = a.fin;
+            });
+            nuevo += m[0].slice(cursor, hasta);
+            piezas.push({ pos: m.index + desde, original: m[0].slice(desde, hasta), nuevo: nuevo });
+        }
+    }
+    return piezas;
+}
+
+// Cada pieza se escribe en la MISMA columna que tenía. Antes de llegar aquí,
+// verificarEspaciadoAcordes ya ha comprobado que caben.
+function procesarLineaAcordes(linea, convertir) {
+    let salida = '';
+    piezasDeLinea(linea, convertir).forEach(p => {
+        salida = salida.padEnd(p.pos) + p.nuevo;
+    });
+    return salida;
+}
+
+function procesarCancion(ad) {
+    if (estado.esAyuda) return; // No procesar si estamos en la ayuda
+    const lineas = elementos.textarea.value.split('\n');
+    const esAcordes = clasificarLineas(lineas);
+    const convertir = crearConversor(ad, lineas, esAcordes);
+    elementos.textarea.value = lineas
+        .map((linea, i) => esAcordes[i] ? procesarLineaAcordes(linea, convertir) : linea)
+        .join('\n');
+}
+
+// =====================================================================
+//  8. SEPARACIÓN EN SÍLABAS   (igual que en la versión 3)
+// =====================================================================
+function esVocal(ch) {
+    return /^[aeiouáéíóúüAEIOUÁÉÍÓÚÜ]$/.test(ch);
+}
+
+function esVocalFuerte(ch) {
+    return /^[aeoáéóíúAEOÁÉÓÍÚ]$/.test(ch);
+}
+
+function encontrarPuntosDeSilaba(palabra) {
+    const puntos = [];
+    const gruposInseparables = new Set(['bl','br','cl','cr','dr','fl','fr','gl','gr','kl','kr','pl','pr','tl','tr','ch','ll','rr']);
+    const p = palabra.toLowerCase();
+    const n = p.length;
+
+    let i = 0;
+    while (i < n) {
+        if (!esVocal(p[i])) {
+            i++;
+            continue;
+        }
+        // Avanzar mientras sea diptongo/triptongo (hiatos de dos fuertes se separan)
+        let j = i + 1;
+        while (j < n && esVocal(p[j])) {
+            if (esVocalFuerte(p[j - 1]) && esVocalFuerte(p[j])) {
+                puntos.push(j); // Hiato: a-e, e-o, etc.
+            }
+            j++;
+        }
+        // Contar consonantes entre esta vocal y la siguiente
+        let cStart = j;
+        let cEnd = j;
+        while (cEnd < n && !esVocal(p[cEnd])) {
+            cEnd++;
+        }
+        const numCons = cEnd - cStart;
+        if (cEnd < n && numCons > 0) {
+            if (numCons === 1) {
+                // V-CV (ej. Se-ñor)
+                puntos.push(cStart);
+            } else if (numCons === 2) {
+                const par = p.slice(cStart, cEnd);
+                if (gruposInseparables.has(par)) {
+                    // V-CCV (ej. a-brir, pa-dre)
+                    puntos.push(cStart);
+                } else {
+                    // VC-CV (ej. can-to, al-ma)
+                    puntos.push(cStart + 1);
+                }
+            } else if (numCons === 3) {
+                const ultimosDos = p.slice(cEnd - 2, cEnd);
+                if (gruposInseparables.has(ultimosDos)) {
+                    // VC-CCV (ej. en-tre, com-prar)
+                    puntos.push(cStart + 1);
+                } else {
+                    // VCC-CV (ej. ins-tante, cons-tar)
+                    puntos.push(cStart + 2);
+                }
+            } else {
+                // VCC-CCV (ej. ins-truir)
+                puntos.push(cStart + 2);
+            }
+        }
+        i = cEnd;
+    }
+    return [...new Set(puntos)].filter(pt => pt > 0 && pt < n).sort((a, b) => a - b);
+}
+
+// =====================================================================
+//  9. ESPACIO ENTRE ACORDES   [V4]
+// ---------------------------------------------------------------------
+//  En vez de exigir siempre un mínimo fijo, se calcula cuánto va a ocupar
+//  cada acorde nuevo y se comprueba si deja al menos un espacio libre
+//  antes del siguiente. Si no cabe, se avisa ANTES de tocar la canción.
+// =====================================================================
+function verificarEspaciadoAcordes(ad) {
+    if (estado.esAyuda) return true;
+
+    const lineas = elementos.textarea.value.split('\n');
+    const esAcordes = clasificarLineas(lineas);
+    const convertir = crearConversor(ad, lineas, esAcordes);
+    const errores = [];
+
+    lineas.forEach((linea, i) => {
+        if (!esAcordes[i]) return;
+        const piezas = piezasDeLinea(linea, convertir);
+        for (let j = 0; j < piezas.length - 1; j++) {
+            const actual = piezas[j], siguiente = piezas[j + 1];
+            // Columnas que faltan para que quede un espacio de separación
+            const faltan = actual.pos + actual.nuevo.length + 1 - siguiente.pos;
+            if (faltan > 0) {
+                const fin = actual.pos + actual.original.length;
+                errores.push({
+                    numeroLinea: i,
+                    posicion: fin,
+                    posAcorde1: actual.pos,
+                    posAcorde2: siguiente.pos,
+                    acorde1: actual.original,
+                    acorde2: siguiente.original,
+                    espaciosActuales: siguiente.pos - fin,
+                    espaciosAdicionales: faltan
+                });
+            }
+        }
+    });
+
+    quitarErrores();
+    if (errores.length > 0) {
+        elementos.textarea.style.border = "2px solid red";
+        mostrarErroresEspaciado(errores);
+        return false;
+    }
+    return true;
+}
+
+// Quita el panel de errores y el borde rojo
+function quitarErrores() {
+    const contenedorErrores = document.getElementById('errorContainer');
+    if (contenedorErrores) contenedorErrores.remove();
+    elementos.textarea.style.border = "1px solid #ccc";
+}
+
+function mostrarErroresEspaciado(errores) {
+    const contenedorErrores = document.createElement('div');
+    contenedorErrores.id = 'errorContainer';
+    contenedorErrores.style.backgroundColor = "#ffebee";
+    contenedorErrores.style.border = "1px solid #f44336";
+    contenedorErrores.style.padding = "10px";
+    contenedorErrores.style.margin = "10px 0";
+    contenedorErrores.style.borderRadius = "4px";
+    elementos.textarea.parentNode.insertBefore(contenedorErrores, elementos.textarea);
+
+    const titulo = document.createElement('h3');
+    titulo.style.margin = "0 0 10px 0";
+    titulo.style.color = "#d32f2f";
+    titulo.textContent = 'Errores de espaciado: los acordes nuevos no caben';
+    contenedorErrores.appendChild(titulo);
+
+    const lista = document.createElement('ul');
+    lista.style.margin = "0";
+    lista.style.paddingLeft = "20px";
+
+    errores.forEach(error => {
+        // Se usa textContent (y no innerHTML) para que el texto del archivo
+        // se muestre siempre como texto y nunca se interprete como HTML.
+        const item = document.createElement('li');
+        item.textContent = `Línea ${error.numeroLinea + 1} - Entre ${error.acorde1} y ${error.acorde2}: ` +
+            `hay ${error.espaciosActuales} espacio(s) y se necesita(n) ${error.espaciosActuales + error.espaciosAdicionales}`;
+        item.style.marginBottom = "5px";
+        lista.appendChild(item);
+    });
+    contenedorErrores.appendChild(lista);
+
+    const botonCorregir = document.createElement('button');
+    botonCorregir.textContent = "Corregir automáticamente";
+    botonCorregir.className = "button";
+    botonCorregir.style.marginTop = "10px";
+    botonCorregir.onclick = () => corregirEspaciadoAutomaticamente(errores);
+    contenedorErrores.appendChild(botonCorregir);
+}
+
+// Prioriza los espacios entre palabras y, si debe partir una palabra, usa sílabas correctas
+function corregirEspaciadoAutomaticamente(errores) {
+    const lineas = elementos.textarea.value.split('\n');
+    const esAcordes = clasificarLineas(lineas);
+
+    // De atrás hacia delante, para no alterar las posiciones que faltan por corregir
+    errores.slice().sort((a, b) => b.posicion - a.posicion).forEach(error => {
+        const n = error.numeroLinea;
+        const cuantos = error.espaciosAdicionales;
+        const insertar = (texto, pos, relleno) =>
+            texto.slice(0, pos) + relleno.repeat(cuantos) + texto.slice(pos);
+
+        // 1. Espacios en la línea de acordes, justo antes del segundo acorde
+        lineas[n] = insertar(lineas[n], error.posAcorde2, ' ');
+
+        // 2. Ajustar la línea de letra, si existe y llega hasta ahí
+        const letra = lineas[n + 1];
+        if (!letra || esAcordes[n + 1] || error.posicion >= letra.length) return;
+
+        const posRef = error.posicion;
+        if (/\s/.test(letra[posRef]) || /\s/.test(letra[posRef - 1])) {
+            // Ya estamos junto a un espacio: se añaden ahí
+            lineas[n + 1] = insertar(letra, posRef, ' ');
+            return;
+        }
+
+        // Estamos en medio de una palabra: localizar dónde empieza y dónde acaba
+        let inicioPalabra = posRef;
+        while (inicioPalabra > 0 && /\S/.test(letra[inicioPalabra - 1])) inicioPalabra--;
+        let finPalabra = posRef;
+        while (finPalabra < letra.length && /\S/.test(letra[finPalabra])) finPalabra++;
+
+        // Si el acorde anterior cae ANTES de esta palabra, se desplaza la palabra entera
+        if (error.posAcorde1 < inicioPalabra) {
+            lineas[n + 1] = insertar(letra, inicioPalabra, ' ');
+            return;
+        }
+
+        // Los dos acordes están sobre la misma palabra: partir por la sílaba más cercana,
+        // con preferencia por las que quedan entre un acorde y otro
+        const puntos = encontrarPuntosDeSilaba(letra.slice(inicioPalabra, finPalabra))
+            .map(pt => inicioPalabra + pt)
+            .filter(pt => pt > error.posAcorde1);
+        const entreAcordes = puntos.filter(pt => pt <= error.posAcorde2);
+        const candidatos = entreAcordes.length ? entreAcordes : puntos;
+        if (candidatos.length) {
+            const mejor = candidatos.reduce((a, b) =>
+                Math.abs(b - posRef) < Math.abs(a - posRef) ? b : a);
+            lineas[n + 1] = insertar(letra, mejor, '-');
+        } else {
+            // Último recurso: guion en la posición exacta
+            lineas[n + 1] = insertar(letra, posRef, '-');
+        }
+    });
+
+    elementos.textarea.value = lineas.join('\n');
+    quitarErrores();
+    pintarLectura(); // [V5]
+}
+
+// =====================================================================
+//  10. IMPRIMIR, GUARDAR, ABRIR, LIMPIAR Y AYUDA   [V4 y V5]
+// =====================================================================
+function prepararParaImprimir() {
+    elementos.printArea.innerHTML = '';
+    
+    const fileName = elementos.fileNameDisplay.textContent;
+    const titleDiv = document.createElement('div');
+    titleDiv.style.textAlign = 'center';
+    titleDiv.style.fontSize = '1.2em';
+    titleDiv.style.marginBottom = '20px';
+    titleDiv.textContent = fileName ? fileName.replace('.txt', '') : 'Canción';
+    elementos.printArea.appendChild(titleDiv);
+    
+    const lineas = elementos.textarea.value.split('\n');
+    const esAcordes = clasificarLineas(lineas);
+    lineas.forEach((linea, i) => {
+        const div = document.createElement('div');
+        div.className = esAcordes[i] ? 'chord-line' : 'lyrics-line';
+        div.textContent = linea || ' ';
+        elementos.printArea.appendChild(div);
+    });
+}
+
+function guardarArchivo() {
+    if (estado.esAyuda) return; // la ayuda no es una canción
+    const texto = elementos.textarea.value;
+    if (!texto.trim()) return;
+
+    const blob = new Blob([texto], { type: 'text/plain' });
+    const fileName = elementos.fileNameDisplay.textContent || 'cancion.txt';
+
+    const anchor = document.createElement('a');
+    anchor.download = fileName;
+    anchor.href = window.URL.createObjectURL(blob);
+    anchor.click();
+    // [V5] En Android la descarga tarda en empezar: la dirección temporal se libera más tarde
+    setTimeout(() => window.URL.revokeObjectURL(anchor.href), 10000);
+    estado.textoGuardado = texto;
+}
+
+// [V4] Pregunta antes de perder cambios sin guardar. Devuelve true si se puede seguir.
+function puedePerderse() {
+    const texto = estado.esAyuda ? estado.cancionEnEspera.texto : elementos.textarea.value;
+    if (!texto.trim() || texto === estado.textoGuardado) return true;
+    return window.confirm('La canción tiene cambios sin guardar. ¿Quieres descartarlos?');
+}
+
+function limpiarEditor() {
+    if (!puedePerderse()) return;
+    ponerCancion('', '');
+}
+
+// [V5] Un tabulador es un solo carácter, pero ocupa hasta 8 columnas y descuadra
+// los acordes. Se cambia por los espacios que ocupaba a la vista.
+function quitarTabuladores(texto) {
+    return texto.split('\n').map(linea => {
+        let salida = '';
+        for (const ch of linea) {
+            salida += ch === '\t' ? ' '.repeat(8 - salida.length % 8) : ch;
+        }
+        return salida;
+    }).join('\n');
+}
+
+// Coloca una canción recién abierta (o vacía) en el editor
+function ponerCancion(texto, nombre) {
+    estado.esAyuda = false;
+    estado.cancionEnEspera = null;
+    elementos.textarea.readOnly = false;
+    elementos.textarea.value = quitarTabuladores(texto);
+    elementos.fileNameDisplay.textContent = nombre;
+    // Se lee del textarea porque este unifica los saltos de línea de Windows
+    estado.textoGuardado = elementos.textarea.value;
+    quitarErrores();
+    // [V5] En móvil y tablet, una canción recién abierta se muestra lista para leer
+    elementos.lectura.scrollTop = 0;
+    ponerVista(esPantallaTactil && texto !== '');
+}
+
+// [V4] Primera pulsación: guarda la canción aparte y muestra la ayuda.
+// Segunda pulsación: devuelve la canción tal como estaba.
+function mostrarAyuda() {
+    quitarErrores();
+    if (estado.esAyuda) {
+        const cancion = estado.cancionEnEspera;
+        estado.esAyuda = false;
+        estado.cancionEnEspera = null;
+        elementos.textarea.readOnly = false;
+        elementos.textarea.value = cancion.texto;
+        elementos.fileNameDisplay.textContent = cancion.nombre;
+        ponerVista(cancion.leyendo); // [V5] vuelve a la vista en que estaba
+        elementos.lectura.scrollTop = cancion.desplazamiento;
+        return;
+    }
+    estado.cancionEnEspera = {
+        texto: elementos.textarea.value,
+        nombre: elementos.fileNameDisplay.textContent,
+        leyendo: estado.leyendo,                         // [V5]
+        desplazamiento: elementos.lectura.scrollTop      // [V5]
+    };
+    estado.esAyuda = true;
+    elementos.textarea.value = TEXTO_AYUDA;
+    elementos.textarea.readOnly = true; // para no escribir encima por error
+    elementos.textarea.scrollTop = 0;
+    elementos.fileNameDisplay.textContent = "AYUDA";
+    elementos.lectura.scrollTop = 0;
+    ponerVista(true); // [V5] la ayuda siempre se ve en modo lectura, que ajusta las líneas
+}
+
+// [V4] Los .txt modernos vienen en UTF-8; los antiguos del Bloc de notas, en ANSI.
+// Con "fatal", el lector de UTF-8 da error si el archivo no lo es,
+// y entonces se lee como ANSI: así no se rompen las tildes ni las eñes.
+function decodificar(buffer) {
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch (e) {
+        return new TextDecoder('windows-1252').decode(buffer);
+    }
+}
+
+function cargarArchivo(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (puedePerderse()) {
+        const reader = new FileReader();
+        reader.onload = (e) => ponerCancion(decodificar(e.target.result), file.name);
+        reader.readAsArrayBuffer(file);
+    }
+    // Sin esto, el navegador no avisa si se vuelve a elegir el mismo archivo
+    event.target.value = '';
+}
+
+function transponer(ad) {
+    if (estado.esAyuda) return;
+
+    if (verificarEspaciadoAcordes(ad)) {
+        procesarCancion(ad);
+        pintarLectura(); // [V5]
+    } else {
+        const mensaje = document.createElement('p');
+        mensaje.id = 'transposicionBloqueada';
+        mensaje.style.color = "#d32f2f";
+        mensaje.style.fontWeight = "bold";
+        mensaje.textContent = "Transposición bloqueada: corrige el espaciado y vuelve a pulsar el botón.";
+        document.getElementById('errorContainer').appendChild(mensaje);
+    }
+}
+
+// =====================================================================
+//  11. VISTA DE LECTURA Y TAMAÑO DE LETRA   [V5: sección nueva]
+// ---------------------------------------------------------------------
+//  En un móvil caben unas 35 letras por línea. Si el navegador partiera
+//  las líneas por su cuenta, los acordes quedarían lejos de su sílaba.
+//  Aquí se parten A LA VEZ la línea de acordes y la de letra, por la misma
+//  columna. Solo cambia lo que se ve: el texto del editor no se toca.
+// =====================================================================
+const LETRA_MIN = 10, LETRA_MAX = 48;
+
+// Pantalla táctil o estrecha: se abre directamente en modo lectura
+const esPantallaTactil = window.matchMedia('(pointer: coarse), (max-width: 599px)').matches;
+
+// Parte una pareja (acordes, letra) en tramos de "max" columnas como mucho.
+// Devuelve una lista de tramos [acordes, letra].
+function plegarPareja(acordes, letra, max) {
+    const tramos = [];
+    const libre = ch => ch === undefined || /\s/.test(ch);
+
+    while (acordes.length > max || letra.length > max) {
+        // ¿Se puede cortar en la columna p sin partir un acorde? ¿Y sin partir una palabra?
+        const acordeEntero = p => libre(acordes[p - 1]) || libre(acordes[p]);
+        const palabraEntera = p => libre(letra[p - 1]);
+
+        // Se empieza en max + 1 porque un espacio al final de la línea no ocupa sitio
+        let corte = 0;
+        const inicio = libre(letra[max]) && libre(acordes[max]) ? max + 1 : max;
+        for (let p = inicio; p > max / 3 && !corte; p--) {
+            if (acordeEntero(p) && palabraEntera(p)) corte = p;
+        }
+        // Si no hay un sitio bueno, al menos no partir un acorde
+        for (let p = max; p > 0 && !corte; p--) {
+            if (acordeEntero(p)) corte = p;
+        }
+        if (!corte) corte = max;
+
+        tramos.push([acordes.slice(0, corte), letra.slice(0, corte)]);
+        acordes = acordes.slice(corte);
+        letra = letra.slice(corte);
+    }
+    tramos.push([acordes, letra]);
+    return tramos.map(([a, l]) => [a.trimEnd(), l.trimEnd()]);
+}
+
+// Cuántas letras caben a lo ancho. Se mide una muestra porque depende
+// del tipo de letra de cada aparato.
+function columnasVisibles() {
+    const muestra = document.createElement('span');
+    muestra.textContent = '0'.repeat(100);
+    elementos.lectura.appendChild(muestra);
+    const anchoLetra = muestra.getBoundingClientRect().width / 100;
+    muestra.remove();
+    const estilo = getComputedStyle(elementos.lectura);
+    const ancho = elementos.lectura.clientWidth -
+        parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight);
+    return Math.max(8, Math.floor(ancho / anchoLetra));
+}
+
+// Vuelve a dibujar la vista de lectura a partir del texto del editor
+function pintarLectura() {
+    if (!estado.leyendo) return;
+    const desplazamiento = elementos.lectura.scrollTop; // para no perder el sitio al transponer
+    elementos.lectura.textContent = '';
+    const max = columnasVisibles();
+    const lineas = elementos.textarea.value.split('\n');
+    const esAcordes = clasificarLineas(lineas);
+
+    const anadirLinea = (padre, clase, texto) => {
+        const div = document.createElement('div');
+        div.className = clase;
+        div.textContent = texto;
+        padre.appendChild(div);
+    };
+
+    for (let i = 0; i < lineas.length; i++) {
+        const pareja = document.createElement('div');
+        if (!lineas[i].trim()) {
+            pareja.textContent = '\u00a0'; // línea en blanco (espacio duro para que ocupe alto)
+        } else {
+            pareja.className = 'pareja';
+            const acordes = esAcordes[i] ? lineas[i] : '';
+            let letra = esAcordes[i] ? '' : lineas[i];
+            // Si debajo de los acordes está su letra, van juntas
+            if (acordes && i + 1 < lineas.length && !esAcordes[i + 1] && lineas[i + 1].trim()) {
+                letra = lineas[++i];
+            }
+            plegarPareja(acordes, letra, max).forEach(([a, l]) => {
+                if (a) anadirLinea(pareja, 'lectura-acordes', a);
+                if (l) anadirLinea(pareja, 'lectura-letra', l);
+            });
+        }
+        elementos.lectura.appendChild(pareja);
+    }
+    elementos.lectura.scrollTop = desplazamiento;
+}
+
+// Muestra la vista de lectura (true) o el editor (false)
+function ponerVista(leyendo) {
+    estado.leyendo = leyendo;
+    elementos.lectura.hidden = !leyendo;
+    elementos.textarea.hidden = leyendo;
+    // El botón dice lo que pasará al pulsarlo
+    document.getElementById('cambiarVista').innerHTML = leyendo
+        ? '<span class="icono">✏️</span>Editar'
+        : '<span class="icono">📖</span>Leer';
+    pintarLectura();
+}
+
+// Cambia el tamaño y lo recuerda para la próxima vez
+function ponerTamanoLetra(px) {
+    estado.letra = Math.min(LETRA_MAX, Math.max(LETRA_MIN, px));
+    document.documentElement.style.setProperty('--letra', estado.letra + 'px');
+    // Algunos navegadores no dejan guardar datos al abrir un archivo local;
+    // en ese caso, simplemente no se recuerda.
+    try { localStorage.setItem('transpose.letra', estado.letra); } catch (e) { }
+    pintarLectura();
+}
+
+function tamanoGuardado() {
+    try { return Number(localStorage.getItem('transpose.letra')); } catch (e) { return 0; }
+}
+
+// =====================================================================
+//  12. BOTONES   [V5: los cinco últimos bloques son nuevos]
+// =====================================================================
+document.getElementById('fileInputButton').addEventListener('click', () => elementos.fileInput.click());
+elementos.fileInput.addEventListener('change', cargarArchivo);
+
+document.getElementById('aumentar').addEventListener('click', () => transponer(1));
+document.getElementById('disminuir').addEventListener('click', () => transponer(-1));
+
+document.getElementById('cambioMT').addEventListener('click', () => {
+    estado.cifradoActual = verificarCifrado();
+    if (estado.cifradoActual === "M") transponer(0);
+});
+
+document.getElementById('cambioTM').addEventListener('click', () => {
+    estado.cifradoActual = verificarCifrado();
+    if (estado.cifradoActual === "T") transponer(0);
+});
+
+document.getElementById('save').addEventListener('click', guardarArchivo);
+document.getElementById('salir').addEventListener('click', limpiarEditor);
+document.getElementById('ayuda').addEventListener('click', mostrarAyuda);
+document.getElementById('imprimir').addEventListener('click', () => {
+    prepararParaImprimir();
+    window.print();
+});
+
+// [V5] Leer / Editar (en la ayuda no se edita)
+document.getElementById('cambiarVista').addEventListener('click', () => {
+    if (!estado.esAyuda) ponerVista(!estado.leyendo);
+});
+
+// [V5] Tamaño de la letra
+document.getElementById('letraMenos').addEventListener('click', () => ponerTamanoLetra(estado.letra - 2));
+document.getElementById('letraMas').addEventListener('click', () => ponerTamanoLetra(estado.letra + 2));
+
+// [V5] Botón Más: abre y cierra la segunda fila en el móvil
+document.getElementById('masOpciones').addEventListener('click', (e) => {
+    const abierta = document.getElementById('barraMas').classList.toggle('abierta');
+    e.currentTarget.setAttribute('aria-expanded', abierta);
+});
+
+// [V5] Al girar el aparato cambia el ancho: se vuelven a ajustar las líneas
+let anchoAnterior = window.innerWidth;
+window.addEventListener('resize', () => {
+    if (window.innerWidth !== anchoAnterior) {
+        anchoAnterior = window.innerWidth;
+        pintarLectura();
+    }
+});
+
+// [V5] Al arrancar: editor vacío y el último tamaño de letra usado
+ponerVista(false);
+ponerTamanoLetra(tamanoGuardado() || (window.innerWidth < 600 ? 16 : 20));
+
+// [V6] Uso sin conexión: la primera visita guarda la aplicación en el aparato (ver sw.js).
+// Solo funciona desde la web; si se abre como archivo local, no hace falta.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* sin copia local, pero funciona */ });
+}
+    </script>
+</body>
+</html>

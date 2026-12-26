@@ -1,0 +1,43 @@
+# Transpositor de acordes
+
+Aplicación web para subir o bajar de tono los acordes de una canción, pensada para adaptarla sobre la marcha a las voces de un coro. Funciona en móvil, tablet y ordenador.
+
+**Abrir la aplicación:** https://pmartimor.github.io/transpose/
+
+## Qué hace
+
+- Sube y baja los acordes de medio en medio tono, incluidos los que llevan bajo (`C/G`).
+- Cambia entre cifrado moderno (`C`, `Am`) y tradicional (`DO`, `la`).
+- Mantiene cada acorde sobre su sílaba. Si no cabe, avisa y ofrece corregir el espaciado.
+- Muestra la canción ajustada a la pantalla, con letra ampliable.
+- Permite editar, guardar e imprimir.
+- Funciona sin conexión después de la primera visita.
+
+## Privacidad
+
+Las canciones se leen y se guardan en el propio aparato. No se envían a ningún sitio.
+
+## Formato de las canciones
+
+Archivos de texto (`.txt`) con una línea de acordes y, debajo, su línea de letra. El título es el nombre del archivo. Hay una muestra en [ejemplo.txt](ejemplo.txt).
+
+```
+G              Em
+Hoy cantamos juntos
+     C       D
+esta melodía
+```
+
+En cifrado tradicional, las minúsculas indican acordes menores: `la` equivale a `Am`.
+
+## Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `index.html` | La aplicación completa: HTML, estilos y JavaScript, sin librerías externas |
+| `sw.js` | Copia local para usarla sin conexión |
+| `ejemplo.txt` | Canción de muestra |
+
+El registro de cambios está al principio del código, en `index.html`.
+
+(c) Pmartimor

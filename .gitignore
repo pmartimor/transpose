@@ -1,0 +1,13 @@
+# Las canciones NO se publican: pueden tener derechos de autor.
+# Solo se admite el ejemplo propio.
+*.txt
+!ejemplo.txt
+*.doc
+*.docx
+*.odt
+*.rtf
+*.pdf
+*.mp3
+*.mkv
+*.jpg
+*.png
