@@ -320,6 +320,7 @@
                 <div class="fila">
                     <input type="search" id="buscador" placeholder="Buscar canción" aria-label="Buscar canción" autocomplete="off">
                     <button class="button" id="cargarCanciones">➕ Cargar canciones</button>
+                    <button class="button" id="enviarCancionero">📤 Enviar cancionero</button> <!-- [V8] -->
                     <button class="button" id="vaciarCancionero">🗑️ Vaciar</button>
                 </div>
                 <ul class="lista" id="cancionesTodas"></ul>
@@ -377,7 +378,7 @@
 // =====================================================================
 //  REGISTRO DE CAMBIOS
 // ---------------------------------------------------------------------
-//  Para encontrar un cambio, busca (Ctrl+F) su etiqueta: [V4], [V5], [V6] o [V7].
+//  Para encontrar un cambio, busca (Ctrl+F) su etiqueta: [V4] a [V8].
 //
 //  [V4] Corrección de fallos (26-12-2026)
 //    Secciones 1 y 5 : las notas son números y se transponen con mod 12;
@@ -407,6 +408,10 @@
 //    Sección 9       : el cálculo de errores va en su propia función.
 //    Sección 10      : abrir, guardar y transponer tienen en cuenta el canto abierto.
 //    Sección 13      : botones (antes era la sección 12).
+//
+//  [V8] Cancionero en un solo archivo (26-12-2026)
+//    Sección 12      : enviar todas las canciones en un archivo y cargarlo.
+//    Sección 10      : el botón Abrir también reconoce ese archivo.
 // =====================================================================
 
 // =====================================================================
@@ -701,7 +706,7 @@ const elementos = {
 };
 
 // Texto de ayuda
-const TEXTO_AYUDA = '============= AYUDA ============\n\n(Pulsa otra vez el botón [❓] para volver a tu canción)\n\n1) Selecciona una canción con el botón [📁]\n\n2) El archivo que contiene una canción con sus acordes deberá cumplir estas condiciones:\n→ Ha de ser un archivo de texto plano (un TXT editado con el bloc de notas o una herramienta equivalente)\n→ El título de canción irá en el nombre del archivo de la forma: NombreCancion.txt (no puede ir dentro del archivo de texto)\n→ La primera línea y todas las impares siguientes serán para poner los acordes, y en las líneas pares irá la letra de la canción.\n→ Conviene dejar dos o tres espacios entre acordes. Si al transponer no caben, el programa avisa y ofrece corregirlo: separa las palabras o parte una por sílabas (ejemplo: Se-ñor).\n→ Para ver bien la posición de los acordes encima de las sílabas correspondientes de la letra de la canción, se deberá escribir con un tipo de letra monoespacio (cada letra ocupa un espacio, como courier, liberation mono, etc.)\n→ Si una línea de letra de canción no tiene acordes, habrá que dejar en blanco (salto de línea) la línea superior que corresponde a los acordes, como sucede por ejemplo, al poner Estribillo para hacer referencia al estribillo de la canción, o simplemente cuando esa línea de texto arrastre el acorde de la anterior y sea necesario ponerla (líneas impares siempre para acordes y pares para letra).\n\n3) Para aumentar medio tono los acordes pulsaremos sobre el botón [Subir] y para disminuir medio tono sobre el botón [Bajar].\n\n4) Podemos editar la canción y guardarla con el nombre que queramos, para ello pulsaremos sobre el botón [Guardar].\n\n5) Para limpiar la pantalla y cargar otra canción, pulsaremos el botón [Limpiar].\n\n6) Para cambiar de formato de acorde tradicional a moderno y viceversa están los botones [T→M] y [M→T]\n\n7) El botón [Leer] muestra la canción ajustada al ancho de la pantalla, y [Editar] permite cambiar el texto. Con [Letra −] y [Letra +] se cambia el tamaño. En el móvil, el resto de botones aparece al pulsar [Más].\n\n8) Con el botón [Cantos] guardas las canciones en este aparato y preparas la lista del domingo: en «Todas las canciones», pulsa [Cargar canciones] y marca las que tocan; en «Lista del domingo», pulsa [Modificar] para ordenarlas y ponerles el tono, y [Compartir] para enviarla. Al compartir solo viajan los títulos y los tonos. Durante la misa, pasa de una a otra con [Anterior] y [Siguiente].\n\n9) Ejemplo de canción:\nFA7\nHoy cantamos juntos\n           SOL7(13)\nesta melodía\n\nque nos acompaña\n             sol7\ndesde la mañana\n         DO7(9-)\nhasta que se vaya\n       la7(11)\nla luz del día.';
+const TEXTO_AYUDA = '============= AYUDA ============\n\n(Pulsa otra vez el botón [❓] para volver a tu canción)\n\n1) Selecciona una canción con el botón [📁]\n\n2) El archivo que contiene una canción con sus acordes deberá cumplir estas condiciones:\n→ Ha de ser un archivo de texto plano (un TXT editado con el bloc de notas o una herramienta equivalente)\n→ El título de canción irá en el nombre del archivo de la forma: NombreCancion.txt (no puede ir dentro del archivo de texto)\n→ La primera línea y todas las impares siguientes serán para poner los acordes, y en las líneas pares irá la letra de la canción.\n→ Conviene dejar dos o tres espacios entre acordes. Si al transponer no caben, el programa avisa y ofrece corregirlo: separa las palabras o parte una por sílabas (ejemplo: Se-ñor).\n→ Para ver bien la posición de los acordes encima de las sílabas correspondientes de la letra de la canción, se deberá escribir con un tipo de letra monoespacio (cada letra ocupa un espacio, como courier, liberation mono, etc.)\n→ Si una línea de letra de canción no tiene acordes, habrá que dejar en blanco (salto de línea) la línea superior que corresponde a los acordes, como sucede por ejemplo, al poner Estribillo para hacer referencia al estribillo de la canción, o simplemente cuando esa línea de texto arrastre el acorde de la anterior y sea necesario ponerla (líneas impares siempre para acordes y pares para letra).\n\n3) Para aumentar medio tono los acordes pulsaremos sobre el botón [Subir] y para disminuir medio tono sobre el botón [Bajar].\n\n4) Podemos editar la canción y guardarla con el nombre que queramos, para ello pulsaremos sobre el botón [Guardar].\n\n5) Para limpiar la pantalla y cargar otra canción, pulsaremos el botón [Limpiar].\n\n6) Para cambiar de formato de acorde tradicional a moderno y viceversa están los botones [T→M] y [M→T]\n\n7) El botón [Leer] muestra la canción ajustada al ancho de la pantalla, y [Editar] permite cambiar el texto. Con [Letra −] y [Letra +] se cambia el tamaño. En el móvil, el resto de botones aparece al pulsar [Más].\n\n8) Con el botón [Cantos] guardas las canciones en este aparato y preparas la lista del domingo: en «Todas las canciones», pulsa [Cargar canciones] y marca las que tocan ([Enviar cancionero] las junta todas en un archivo, que los demás cargan de una vez con ese mismo botón); en «Lista del domingo», pulsa [Modificar] para ordenarlas y ponerles el tono, y [Compartir] para enviarla. Al compartir solo viajan los títulos y los tonos. Durante la misa, pasa de una a otra con [Anterior] y [Siguiente].\n\n9) Ejemplo de canción:\nFA7\nHoy cantamos juntos\n           SOL7(13)\nesta melodía\n\nque nos acompaña\n             sol7\ndesde la mañana\n         DO7(9-)\nhasta que se vaya\n       la7(11)\nla luz del día.';
 
 // Cifrado de la canción: el de la mayoría de sus acordes
 function verificarCifrado() {
@@ -1134,7 +1139,20 @@ function cargarArchivo(event) {
     if (!file) return;
     if (puedePerderse()) {
         const reader = new FileReader();
-        reader.onload = (e) => ponerCancion(decodificar(e.target.result), file.name);
+        reader.onload = (e) => {
+            const texto = decodificar(e.target.result);
+            if (esCancionero(texto)) { // [V8]
+                mostrarCantos(true);
+                elegirPestana(true);
+                try {
+                    incorporarCanciones(leerCancionero(texto), []);
+                } catch (error) {
+                    avisar('El archivo del cancionero está dañado o incompleto. Pide que te lo envíen otra vez.', true);
+                }
+            } else {
+                ponerCancion(texto, file.name);
+            }
+        };
         reader.readAsArrayBuffer(file);
     }
     // Sin esto, el navegador no avisa si se vuelve a elegir el mismo archivo
@@ -1390,12 +1408,25 @@ async function cargarCanciones(event) {
     for (const archivo of archivos) {
         try {
             const texto = decodificar(await archivo.arrayBuffer()).replace(/\r\n?/g, '\n');
-            const nombre = archivo.name.replace(/\.txt$/i, '').normalize('NFC');
-            nuevas.push({ clave: claveDe(nombre), nombre: nombre, texto: quitarTabuladores(texto) });
+            if (esCancionero(texto)) { // [V8]
+                nuevas.push(...leerCancionero(texto));
+            } else {
+                nuevas.push(crearCancion(archivo.name.replace(/\.txt$/i, ''), texto));
+            }
         } catch (e) {
             fallidos.push(archivo.name);
         }
     }
+    await incorporarCanciones(nuevas, fallidos);
+}
+
+function crearCancion(nombre, texto) {
+    nombre = nombre.normalize('NFC');
+    return { clave: claveDe(nombre), nombre: nombre, texto: quitarTabuladores(texto) };
+}
+
+// Añade canciones al cancionero de este aparato y las guarda
+async function incorporarCanciones(nuevas, fallidos) {
     // Si ya había una con ese nombre, la nueva la sustituye
     nuevas.forEach(c => canciones.set(c.clave, c));
     avisar(`Canciones cargadas: ${nuevas.length}. En total hay ${canciones.size}.` +
@@ -1404,6 +1435,59 @@ async function cargarCanciones(event) {
     await escribir('canciones', almacen => nuevas.forEach(c => almacen.put(c)));
     // Pide al navegador que no borre estos datos si le falta espacio
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+}
+
+// --- [V8] Todo el cancionero en un solo archivo -----------------------
+//  Es un .txt con dos líneas: una marca, para reconocerlo, y los datos en
+//  formato JSON: [[nombre, letra], [nombre, letra], ...].
+//  Se usa .txt porque los móviles no dejan compartir cualquier tipo de archivo.
+
+const MARCA_CANCIONERO = '#CANCIONERO TRANSPOSE v1';
+
+function esCancionero(texto) {
+    return texto.startsWith(MARCA_CANCIONERO);
+}
+
+function escribirCancionero() {
+    const datos = [...canciones.values()].map(c => [c.nombre, c.texto]);
+    return MARCA_CANCIONERO + ' - Cargar en la aplicación: Cantos > Todas las canciones > Cargar canciones\n' +
+        JSON.stringify(datos) + '\n';
+}
+
+// Devuelve las canciones del archivo; da error si está incompleto o dañado
+function leerCancionero(texto) {
+    const datos = JSON.parse(texto.slice(texto.indexOf('\n') + 1));
+    return datos
+        .filter(d => Array.isArray(d) && typeof d[0] === 'string' && d[0].trim() && typeof d[1] === 'string')
+        .map(([nombre, letra]) => crearCancion(nombre.slice(0, 200), letra));
+}
+
+async function enviarCancionero() {
+    if (!canciones.size) {
+        avisar('No hay canciones que enviar: cárgalas primero.', true);
+        return;
+    }
+    const hoy = new Date();
+    const dos = n => String(n).padStart(2, '0');
+    const nombre = `cancionero_${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}.txt`;
+    const archivo = new File([escribirCancionero()], nombre, { type: 'text/plain' });
+
+    // En el móvil, menú de compartir con el archivo ya adjunto
+    if (esPantallaTactil && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try {
+            await navigator.share({ files: [archivo] });
+            return;
+        } catch (e) {
+            if (e.name === 'AbortError') return; // se ha cerrado el menú sin elegir
+        }
+    }
+    // En el ordenador, o si no se puede compartir, se descarga
+    const anchor = document.createElement('a');
+    anchor.download = nombre;
+    anchor.href = URL.createObjectURL(archivo);
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 10000);
+    avisar(`Descargado ${nombre} con ${canciones.size} canciones. Adjúntalo en WhatsApp como documento.`);
 }
 
 function vaciarCancionero() {
@@ -1596,7 +1680,7 @@ function pintarTodas() {
     const ul = el('cancionesTodas');
     ul.textContent = '';
     if (!canciones.size) {
-        mensajeVacio(ul, 'No hay canciones en este aparato. Pulsa «Cargar canciones» y elige los archivos .txt; puedes marcar muchos a la vez.');
+        mensajeVacio(ul, 'No hay canciones en este aparato. Pulsa «Cargar canciones» y elige el archivo del cancionero que te hayan enviado, o tus archivos .txt; puedes marcar muchos a la vez.');
         return;
     }
     // Cada palabra buscada debe aparecer en el nombre, en cualquier orden
@@ -1875,6 +1959,7 @@ el('nuevaLista').addEventListener('click', () => { crearLista(); pintarCantos();
 el('borrarLista').addEventListener('click', () => { borrarLista(); actualizarBarraCanto(); });
 el('cargarCanciones').addEventListener('click', () => el('cargarInput').click());
 el('cargarInput').addEventListener('change', cargarCanciones);
+el('enviarCancionero').addEventListener('click', enviarCancionero); // [V8]
 el('vaciarCancionero').addEventListener('click', vaciarCancionero);
 el('buscador').addEventListener('input', pintarTodas);
 el('anterior').addEventListener('click', () => abrirCanto(estado.canto.posicion - 1));
