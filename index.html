@@ -169,6 +169,90 @@
             .button-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
+        /* ---------- [V7] Cancionero y lista del domingo ---------- */
+        #cabecera .button { flex: none; }
+
+        /* Barra Anterior / Siguiente: solo aparece al cantar una lista */
+        #barraCanto {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+            gap: 6px;
+            align-items: center;
+        }
+        #barraCanto > .button { background-color: #14532d; font-weight: bold; }
+        #barraCanto > .button:disabled { background-color: #777; cursor: default; }
+        #infoCanto { text-align: center; font-size: 15px; }
+        #cambioTono { display: flex; gap: 4px; justify-content: center; margin-top: 2px; }
+        #cambioTono .button { flex: 1; font-size: 13px; padding: 2px; min-height: 40px; }
+
+        /* El panel ocupa el sitio de la canción y de los botones */
+        #app.viendoCantos #zonaCancion, #app.viendoCantos #mandos { display: none; }
+        #cantos {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        #pestanas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        #pestanas .button { background-color: #e4e6f1; color: #191970; }
+        #pestanas .button[aria-selected="true"] { background-color: #191970; color: white; }
+        .hoja { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 8px; }
+        .fila { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+        .fila input, .fila select {
+            flex: 1 1 180px;
+            min-width: 0;
+            min-height: 48px;
+            font-size: 17px;
+            padding: 4px 10px;
+            border: 1px solid #888;
+            border-radius: 6px;
+            background: white;
+        }
+        #aviso { min-height: 1.2em; font-weight: bold; color: #14532d; }
+        #aviso.error { color: #b00020; }
+        #aviso:empty { display: none; }
+
+        .lista { list-style: none; margin: 0; padding: 0; }
+        .lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-bottom: 1px solid #ccc; }
+        .lista .titulo {
+            flex: 1 1 180px;
+            min-width: 0;
+            min-height: 52px;
+            padding: 6px;
+            font: inherit;
+            font-size: 18px;
+            text-align: left;
+            color: #111;
+            background: none;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow-wrap: anywhere;
+        }
+        .lista .titulo small { color: #555; }
+        .lista .falta { color: #b00020; }
+        .lista .tono { font-weight: bold; color: #0b3d91; }
+        .lista input[type="checkbox"] { width: 28px; height: 28px; flex: none; margin: 0; }
+        .lista .button { min-width: 44px; }
+        .mandosCanto { display: flex; gap: 6px; flex: 1 1 260px; padding-bottom: 6px; }
+        .mandosCanto .button { flex: 1 1 0; font-size: 18px; }
+        .vacio { padding: 12px 6px; font-size: 17px; }
+
+        @media (max-height: 499px) and (orientation: landscape) {
+            #cantos { grid-area: cancion; gap: 4px; }
+            #cabecera { flex-direction: row !important; flex-wrap: wrap; }
+            #cabecera .button { flex: 1 1 0; padding: 2px; }
+            #fileNameDisplay { flex: 1 0 100%; }
+            #app { grid-template-columns: minmax(0, 1fr) 156px; }
+            #mandos { grid-template-columns: minmax(0, 1fr); }
+            #barraCanto { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+            #barraCanto > .button { padding: 2px; }
+            #infoCanto { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
+        }
+
         /* Para impresión */
         @media print {
             .no-print {
@@ -205,7 +289,41 @@
         <input type="file" id="fileInput" style="display:none;" accept=".txt,text/plain" />
         <div id="cabecera">
             <button class="button" id="fileInputButton">📁 Abrir</button>
+            <button class="button" id="botonCantos">📋 Cantos</button> <!-- [V7] -->
             <span id="fileNameDisplay"></span>
+        </div>
+
+        <!-- [V7] Panel de cantos: ocupa el sitio de la canción mientras está abierto -->
+        <div id="cantos" hidden>
+            <div id="pestanas" role="tablist">
+                <button class="button" id="pestanaLista" role="tab">Lista del domingo</button>
+                <button class="button" id="pestanaTodas" role="tab">Todas las canciones</button>
+            </div>
+            <div id="aviso" role="status"></div>
+
+            <div class="hoja" id="hojaLista">
+                <div class="fila">
+                    <select id="elegirLista" aria-label="Lista que se muestra"></select>
+                    <button class="button" id="compartirLista">📤 Compartir</button>
+                    <button class="button" id="modificarLista" aria-pressed="false">✏️ Modificar</button>
+                </div>
+                <div class="fila" id="filaModificar" hidden>
+                    <input id="nombreLista" aria-label="Nombre de la lista" maxlength="80">
+                    <button class="button" id="nuevaLista">➕ Lista nueva</button>
+                    <button class="button" id="borrarLista">🗑️ Borrar lista</button>
+                </div>
+                <ol class="lista" id="cantosLista"></ol>
+            </div>
+
+            <div class="hoja" id="hojaTodas" hidden>
+                <input type="file" id="cargarInput" style="display:none;" accept=".txt,text/plain" multiple />
+                <div class="fila">
+                    <input type="search" id="buscador" placeholder="Buscar canción" aria-label="Buscar canción" autocomplete="off">
+                    <button class="button" id="cargarCanciones">➕ Cargar canciones</button>
+                    <button class="button" id="vaciarCancionero">🗑️ Vaciar</button>
+                </div>
+                <ul class="lista" id="cancionesTodas"></ul>
+            </div>
         </div>
 
         <div id="zonaCancion">
@@ -216,6 +334,18 @@
         </div>
 
         <div id="mandos">
+        <!-- [V7] Para pasar de un canto a otro de la lista -->
+        <div id="barraCanto" hidden>
+            <button class="button" id="anterior">◀ Anterior</button>
+            <div id="infoCanto">
+                <div id="textoCanto"></div>
+                <div id="cambioTono" hidden>
+                    <button class="button" id="volverTono"></button>
+                    <button class="button" id="fijarTono" title="Guardar este tono en la lista">📌 Fijar</button>
+                </div>
+            </div>
+            <button class="button" id="siguiente">Siguiente ▶</button>
+        </div>
         <!-- [V5] Fila principal: lo que se usa mientras se canta -->
         <div class="button-container">
             <button class="button" id="disminuir" title="Bajar medio tono"><span class="icono">⬇️</span>Bajar</button>
@@ -247,7 +377,7 @@
 // =====================================================================
 //  REGISTRO DE CAMBIOS
 // ---------------------------------------------------------------------
-//  Para encontrar un cambio, busca (Ctrl+F) su etiqueta: [V4], [V5] o [V6].
+//  Para encontrar un cambio, busca (Ctrl+F) su etiqueta: [V4], [V5], [V6] o [V7].
 //
 //  [V4] Corrección de fallos (26-12-2026)
 //    Secciones 1 y 5 : las notas son números y se transponen con mod 12;
@@ -271,6 +401,12 @@
 //  [V6] Publicación en la web (26-12-2026)
 //    Final del código: registro de sw.js, que permite abrirla sin conexión.
 //    Texto de ayuda  : el ejemplo es ahora un texto propio.
+//
+//  [V7] Cancionero y lista del domingo (26-12-2026)
+//    Sección 12      : NUEVA. Canciones guardadas en el aparato, listas y enlace.
+//    Sección 9       : el cálculo de errores va en su propia función.
+//    Sección 10      : abrir, guardar y transponer tienen en cuenta el canto abierto.
+//    Sección 13      : botones (antes era la sección 12).
 // =====================================================================
 
 // =====================================================================
@@ -552,7 +688,8 @@ const estado = {
     textoGuardado: '',      // última versión abierta o guardada (para saber si hay cambios)
     cancionEnEspera: null,  // la canción, mientras se consulta la ayuda
     leyendo: false,         // [V5] true = vista de lectura, false = editor
-    letra: 18               // [V5] tamaño de letra en píxeles
+    letra: 18,              // [V5] tamaño de letra en píxeles
+    canto: null             // [V7] canción abierta desde el cancionero (ver sección 12)
 };
 
 const elementos = {
@@ -564,7 +701,7 @@ const elementos = {
 };
 
 // Texto de ayuda
-const TEXTO_AYUDA = '============= AYUDA ============\n\n(Pulsa otra vez el botón [❓] para volver a tu canción)\n\n1) Selecciona una canción con el botón [📁]\n\n2) El archivo que contiene una canción con sus acordes deberá cumplir estas condiciones:\n→ Ha de ser un archivo de texto plano (un TXT editado con el bloc de notas o una herramienta equivalente)\n→ El título de canción irá en el nombre del archivo de la forma: NombreCancion.txt (no puede ir dentro del archivo de texto)\n→ La primera línea y todas las impares siguientes serán para poner los acordes, y en las líneas pares irá la letra de la canción.\n→ Conviene dejar dos o tres espacios entre acordes. Si al transponer no caben, el programa avisa y ofrece corregirlo: separa las palabras o parte una por sílabas (ejemplo: Se-ñor).\n→ Para ver bien la posición de los acordes encima de las sílabas correspondientes de la letra de la canción, se deberá escribir con un tipo de letra monoespacio (cada letra ocupa un espacio, como courier, liberation mono, etc.)\n→ Si una línea de letra de canción no tiene acordes, habrá que dejar en blanco (salto de línea) la línea superior que corresponde a los acordes, como sucede por ejemplo, al poner Estribillo para hacer referencia al estribillo de la canción, o simplemente cuando esa línea de texto arrastre el acorde de la anterior y sea necesario ponerla (líneas impares siempre para acordes y pares para letra).\n\n3) Para aumentar medio tono los acordes pulsaremos sobre el botón [Subir] y para disminuir medio tono sobre el botón [Bajar].\n\n4) Podemos editar la canción y guardarla con el nombre que queramos, para ello pulsaremos sobre el botón [Guardar].\n\n5) Para limpiar la pantalla y cargar otra canción, pulsaremos el botón [Limpiar].\n\n6) Para cambiar de formato de acorde tradicional a moderno y viceversa están los botones [T→M] y [M→T]\n\n7) El botón [Leer] muestra la canción ajustada al ancho de la pantalla, y [Editar] permite cambiar el texto. Con [Letra −] y [Letra +] se cambia el tamaño. En el móvil, el resto de botones aparece al pulsar [Más].\n\n8) Ejemplo de canción:\nFA7\nHoy cantamos juntos\n           SOL7(13)\nesta melodía\n\nque nos acompaña\n             sol7\ndesde la mañana\n         DO7(9-)\nhasta que se vaya\n       la7(11)\nla luz del día.';
+const TEXTO_AYUDA = '============= AYUDA ============\n\n(Pulsa otra vez el botón [❓] para volver a tu canción)\n\n1) Selecciona una canción con el botón [📁]\n\n2) El archivo que contiene una canción con sus acordes deberá cumplir estas condiciones:\n→ Ha de ser un archivo de texto plano (un TXT editado con el bloc de notas o una herramienta equivalente)\n→ El título de canción irá en el nombre del archivo de la forma: NombreCancion.txt (no puede ir dentro del archivo de texto)\n→ La primera línea y todas las impares siguientes serán para poner los acordes, y en las líneas pares irá la letra de la canción.\n→ Conviene dejar dos o tres espacios entre acordes. Si al transponer no caben, el programa avisa y ofrece corregirlo: separa las palabras o parte una por sílabas (ejemplo: Se-ñor).\n→ Para ver bien la posición de los acordes encima de las sílabas correspondientes de la letra de la canción, se deberá escribir con un tipo de letra monoespacio (cada letra ocupa un espacio, como courier, liberation mono, etc.)\n→ Si una línea de letra de canción no tiene acordes, habrá que dejar en blanco (salto de línea) la línea superior que corresponde a los acordes, como sucede por ejemplo, al poner Estribillo para hacer referencia al estribillo de la canción, o simplemente cuando esa línea de texto arrastre el acorde de la anterior y sea necesario ponerla (líneas impares siempre para acordes y pares para letra).\n\n3) Para aumentar medio tono los acordes pulsaremos sobre el botón [Subir] y para disminuir medio tono sobre el botón [Bajar].\n\n4) Podemos editar la canción y guardarla con el nombre que queramos, para ello pulsaremos sobre el botón [Guardar].\n\n5) Para limpiar la pantalla y cargar otra canción, pulsaremos el botón [Limpiar].\n\n6) Para cambiar de formato de acorde tradicional a moderno y viceversa están los botones [T→M] y [M→T]\n\n7) El botón [Leer] muestra la canción ajustada al ancho de la pantalla, y [Editar] permite cambiar el texto. Con [Letra −] y [Letra +] se cambia el tamaño. En el móvil, el resto de botones aparece al pulsar [Más].\n\n8) Con el botón [Cantos] guardas las canciones en este aparato y preparas la lista del domingo: en «Todas las canciones», pulsa [Cargar canciones] y marca las que tocan; en «Lista del domingo», pulsa [Modificar] para ordenarlas y ponerles el tono, y [Compartir] para enviarla. Al compartir solo viajan los títulos y los tonos. Durante la misa, pasa de una a otra con [Anterior] y [Siguiente].\n\n9) Ejemplo de canción:\nFA7\nHoy cantamos juntos\n           SOL7(13)\nesta melodía\n\nque nos acompaña\n             sol7\ndesde la mañana\n         DO7(9-)\nhasta que se vaya\n       la7(11)\nla luz del día.';
 
 // Cifrado de la canción: el de la mayoría de sus acordes
 function verificarCifrado() {
@@ -716,9 +853,8 @@ function encontrarPuntosDeSilaba(palabra) {
 //  cada acorde nuevo y se comprueba si deja al menos un espacio libre
 //  antes del siguiente. Si no cabe, se avisa ANTES de tocar la canción.
 // =====================================================================
-function verificarEspaciadoAcordes(ad) {
-    if (estado.esAyuda) return true;
-
+// [V7] Solo calcula los errores; no enseña nada
+function buscarErroresEspaciado(ad) {
     const lineas = elementos.textarea.value.split('\n');
     const esAcordes = clasificarLineas(lineas);
     const convertir = crearConversor(ad, lineas, esAcordes);
@@ -746,7 +882,12 @@ function verificarEspaciadoAcordes(ad) {
             }
         }
     });
+    return errores;
+}
 
+function verificarEspaciadoAcordes(ad) {
+    if (estado.esAyuda) return true;
+    const errores = buscarErroresEspaciado(ad);
     quitarErrores();
     if (errores.length > 0) {
         elementos.textarea.style.border = "2px solid red";
@@ -892,7 +1033,9 @@ function guardarArchivo() {
     if (!texto.trim()) return;
 
     const blob = new Blob([texto], { type: 'text/plain' });
-    const fileName = elementos.fileNameDisplay.textContent || 'cancion.txt';
+    // [V7] Un canto se guarda con el nombre de su archivo, no con el título que se ve
+    const fileName = estado.canto ? estado.canto.nombre + '.txt'
+        : elementos.fileNameDisplay.textContent || 'cancion.txt';
 
     const anchor = document.createElement('a');
     anchor.download = fileName;
@@ -900,6 +1043,7 @@ function guardarArchivo() {
     anchor.click();
     // [V5] En Android la descarga tarda en empezar: la dirección temporal se libera más tarde
     setTimeout(() => window.URL.revokeObjectURL(anchor.href), 10000);
+    if (estado.canto && texto !== estado.textoGuardado) estado.canto.modificada = true; // [V7]
     estado.textoGuardado = texto;
 }
 
@@ -929,6 +1073,8 @@ function quitarTabuladores(texto) {
 
 // Coloca una canción recién abierta (o vacía) en el editor
 function ponerCancion(texto, nombre) {
+    estado.canto = null; // [V7] si viene del cancionero, lo rellena abrirCancion
+    actualizarBarraCanto();
     estado.esAyuda = false;
     estado.cancionEnEspera = null;
     elementos.textarea.readOnly = false;
@@ -998,9 +1144,25 @@ function cargarArchivo(event) {
 function transponer(ad) {
     if (estado.esAyuda) return;
 
+    // [V7] Un canto del cancionero se rehace desde su original y nunca se bloquea.
+    // Si se ha editado a mano, sigue el camino normal para no perder lo escrito.
+    const canto = estado.canto;
+    if (canto && canto.falta) return; // no hay canción que transponer
+    if (canto && !cantoEditado()) {
+        if (ad === 0) canto.cifrado = estado.cifradoActual === 'T' ? 'M' : 'T';
+        canto.tono = (canto.tono + ad) % 12;
+        componerCanto();
+        actualizarBarraCanto();
+        return;
+    }
+
     if (verificarEspaciadoAcordes(ad)) {
         procesarCancion(ad);
         pintarLectura(); // [V5]
+        if (canto) {        // [V7]
+            canto.tono = (canto.tono + ad) % 12;
+            actualizarBarraCanto();
+        }
     } else {
         const mensaje = document.createElement('p');
         mensaje.id = 'transposicionBloqueada';
@@ -1134,7 +1296,595 @@ function tamanoGuardado() {
 }
 
 // =====================================================================
-//  12. BOTONES   [V5: los cinco últimos bloques son nuevos]
+//  12. CANCIONERO Y LISTA DEL DOMINGO   [V7: sección nueva]
+// ---------------------------------------------------------------------
+//  Cancionero : todas las canciones, guardadas en este aparato.
+//  Lista      : nombres de canciones, en orden, cada una con su tono
+//               (semitonos respecto al archivo original).
+//  Todo se guarda en IndexedDB, la base de datos del navegador. Al compartir
+//  una lista solo viajan los nombres y los tonos, nunca la letra.
+// =====================================================================
+const WEB = 'https://pmartimor.github.io/transpose/';
+const MAX_CANTOS = 60;
+
+const canciones = new Map(); // clave del nombre -> { clave, nombre, texto }
+const listas = new Map();    // título -> { titulo, cantos: [{ nombre, tono }] }
+let listaActiva = '';        // título de la lista que se está usando
+let modificando = false;     // true = se ven los botones de ordenar, tono y quitar
+
+const el = id => document.getElementById(id);
+
+// --- Base de datos ----------------------------------------------------
+
+// IndexedDB avisa con eventos; esta función los convierte en una promesa,
+// para poder escribir "await" y esperar el resultado.
+function promesa(peticion) {
+    return new Promise((resolver, rechazar) => {
+        peticion.onsuccess = () => resolver(peticion.result);
+        peticion.onerror = () => rechazar(peticion.error);
+    });
+}
+
+let baseDatos = null;
+async function abrirBase() {
+    const peticion = indexedDB.open('transpose', 1);
+    // Solo se ejecuta la primera vez, para crear los dos almacenes
+    peticion.onupgradeneeded = () => {
+        peticion.result.createObjectStore('canciones', { keyPath: 'clave' });
+        peticion.result.createObjectStore('listas', { keyPath: 'titulo' });
+    };
+    baseDatos = await promesa(peticion);
+}
+
+// Ejecuta una tanda de cambios y espera a que estén guardados de verdad
+function escribir(almacen, cambios) {
+    return new Promise((resolver, rechazar) => {
+        const operacion = baseDatos.transaction(almacen, 'readwrite');
+        cambios(operacion.objectStore(almacen));
+        operacion.oncomplete = resolver;
+        operacion.onerror = operacion.onabort = () => rechazar(operacion.error);
+    }).catch(avisarNoGuardado);
+}
+
+function avisarNoGuardado() {
+    avisar('No se ha podido guardar en este aparato: se perderá al cerrar.', true);
+}
+
+function avisar(texto, esError) {
+    el('aviso').textContent = texto;
+    el('aviso').className = esError ? 'error' : '';
+}
+
+// --- Nombres ----------------------------------------------------------
+
+// Dos nombres son la misma canción aunque cambien las mayúsculas.
+// "500 Imaginar" y "500_Imaginar" sí son distintas: pueden ser dos versiones.
+function claveDe(nombre) {
+    return nombre.normalize('NFC').toLowerCase().trim();
+}
+
+// "021_010_Como_le_cantare.txt" se muestra como "Como le cantare", con su número aparte
+function partirNombre(nombre) {
+    const limpio = nombre.replace(/_/g, ' ').trim();
+    const m = limpio.match(/^(\d{2,3}[ -]\d{3})[ -]+(.+)$/);
+    return m ? { numero: m[1], titulo: m[2] } : { numero: '', titulo: limpio };
+}
+
+// Para buscar sin tener en cuenta tildes ni mayúsculas
+function sinTildes(texto) {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function textoTono(tono) {
+    return tono === 0 ? 'original' : (tono > 0 ? '+' : '−') + Math.abs(tono);
+}
+
+// --- Cancionero -------------------------------------------------------
+
+async function cargarCanciones(event) {
+    const archivos = [...event.target.files].filter(f => /\.txt$/i.test(f.name));
+    event.target.value = '';
+    if (!archivos.length) return;
+    const nuevas = [];
+    const fallidos = [];
+    for (const archivo of archivos) {
+        try {
+            const texto = decodificar(await archivo.arrayBuffer()).replace(/\r\n?/g, '\n');
+            const nombre = archivo.name.replace(/\.txt$/i, '').normalize('NFC');
+            nuevas.push({ clave: claveDe(nombre), nombre: nombre, texto: quitarTabuladores(texto) });
+        } catch (e) {
+            fallidos.push(archivo.name);
+        }
+    }
+    // Si ya había una con ese nombre, la nueva la sustituye
+    nuevas.forEach(c => canciones.set(c.clave, c));
+    avisar(`Canciones cargadas: ${nuevas.length}. En total hay ${canciones.size}.` +
+        (fallidos.length ? ` No se han podido leer: ${fallidos.join(', ')}.` : ''), fallidos.length > 0);
+    pintarCantos();
+    await escribir('canciones', almacen => nuevas.forEach(c => almacen.put(c)));
+    // Pide al navegador que no borre estos datos si le falta espacio
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+}
+
+function vaciarCancionero() {
+    if (!canciones.size) return;
+    if (!window.confirm('¿Quitar todas las canciones de este aparato? Tus archivos y las listas no se borran.')) return;
+    canciones.clear();
+    escribir('canciones', almacen => almacen.clear());
+    avisar('Cancionero vacío.');
+    pintarCantos();
+}
+
+// --- Listas -----------------------------------------------------------
+
+function lista() {
+    return listas.get(listaActiva);
+}
+
+function guardarLista(l) {
+    listas.set(l.titulo, l);
+    return escribir('listas', almacen => almacen.put(l));
+}
+
+function activarLista(titulo) {
+    listaActiva = titulo;
+    try { localStorage.setItem('transpose.lista', titulo); } catch (e) { }
+}
+
+// "Domingo 27-12-2026": hoy, si es domingo; si no, el próximo
+function tituloProximoDomingo() {
+    const d = new Date();
+    d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+    const dos = n => String(n).padStart(2, '0');
+    return `Domingo ${dos(d.getDate())}-${dos(d.getMonth() + 1)}-${d.getFullYear()}`;
+}
+
+function crearLista() {
+    const base = tituloProximoDomingo();
+    let titulo = base;
+    for (let n = 2; listas.has(titulo); n++) titulo = `${base} (${n})`;
+    activarLista(titulo);
+    return guardarLista({ titulo: titulo, cantos: [] });
+}
+
+function renombrarLista() {
+    const nuevo = el('nombreLista').value.trim();
+    const l = lista();
+    if (!l || nuevo === l.titulo) return;
+    if (!nuevo || listas.has(nuevo)) {
+        avisar(nuevo ? 'Ya hay una lista con ese nombre.' : 'La lista necesita un nombre.', true);
+        el('nombreLista').value = l.titulo;
+        return;
+    }
+    const anterior = l.titulo;
+    listas.delete(anterior);
+    l.titulo = nuevo;
+    activarLista(nuevo);
+    guardarLista(l);
+    escribir('listas', almacen => almacen.delete(anterior));
+    pintarCantos();
+}
+
+function borrarLista() {
+    const l = lista();
+    if (!l || !window.confirm(`¿Borrar la lista «${l.titulo}»? Las canciones no se borran.`)) return;
+    listas.delete(l.titulo);
+    escribir('listas', almacen => almacen.delete(l.titulo));
+    activarLista([...listas.keys()].pop() || '');
+    pintarCantos();
+}
+
+// Marcar un cuadradito añade la canción al final de la lista; desmarcarlo la quita
+function marcarCancion(cancion, marcada) {
+    if (!lista()) crearLista();
+    const l = lista();
+    if (marcada && l.cantos.length >= MAX_CANTOS) {
+        avisar(`Una lista admite ${MAX_CANTOS} canciones como mucho.`, true);
+    } else if (marcada) {
+        l.cantos.push({ nombre: cancion.nombre, tono: 0 });
+        avisar(`${l.titulo}: ${l.cantos.length} canciones.`);
+    } else {
+        l.cantos = l.cantos.filter(c => claveDe(c.nombre) !== cancion.clave);
+        avisar(`${l.titulo}: ${l.cantos.length} canciones.`);
+    }
+    guardarLista(l);
+    pintarLista();
+    actualizarBarraCanto();
+}
+
+// Cambios en la canción que ocupa el lugar i
+function moverCanto(i, salto) {
+    const c = lista().cantos;
+    const j = i + salto;
+    if (j < 0 || j >= c.length) return;
+    [c[i], c[j]] = [c[j], c[i]];
+    guardarLista(lista());
+    pintarLista();
+    actualizarBarraCanto();
+}
+
+function cambiarTonoCanto(i, semitonos) {
+    const canto = lista().cantos[i];
+    canto.tono = (canto.tono + semitonos) % 12;
+    guardarLista(lista());
+    pintarLista();
+    actualizarBarraCanto();
+}
+
+// --- Dibujar el panel -------------------------------------------------
+
+function crearBoton(texto, descripcion, accion) {
+    const b = document.createElement('button');
+    b.className = 'button';
+    b.textContent = texto;
+    b.title = descripcion;
+    b.setAttribute('aria-label', descripcion);
+    b.addEventListener('click', accion);
+    return b;
+}
+
+function mensajeVacio(contenedor, texto) {
+    const li = document.createElement('li');
+    li.className = 'vacio';
+    li.textContent = texto;
+    contenedor.appendChild(li);
+}
+
+function pintarCantos() {
+    pintarLista();
+    pintarTodas();
+}
+
+function pintarLista() {
+    const l = lista();
+    const selector = el('elegirLista');
+    selector.textContent = '';
+    if (!listas.size) selector.add(new Option('(todavía no hay listas)', ''));
+    [...listas.keys()].reverse().forEach(t => selector.add(new Option(t, t, false, t === listaActiva)));
+    selector.disabled = !listas.size;
+
+    el('compartirLista').disabled = !l || !l.cantos.length;
+    el('modificarLista').setAttribute('aria-pressed', modificando);
+    el('modificarLista').textContent = modificando ? '✔️ Terminar' : '✏️ Modificar';
+    el('filaModificar').hidden = !modificando;
+    el('nombreLista').value = l ? l.titulo : '';
+    el('nombreLista').disabled = el('borrarLista').disabled = !l;
+
+    const ol = el('cantosLista');
+    ol.textContent = '';
+    if (!l || !l.cantos.length) {
+        mensajeVacio(ol, 'La lista está vacía. Marca las canciones en «Todas las canciones».');
+        return;
+    }
+    l.cantos.forEach((canto, i) => {
+        const disponible = canciones.has(claveDe(canto.nombre));
+        const li = document.createElement('li');
+        const titulo = document.createElement('button');
+        titulo.className = 'titulo' + (disponible ? '' : ' falta');
+        titulo.textContent = `${i + 1}. ${partirNombre(canto.nombre).titulo}` +
+            (disponible ? '' : ' (no la tienes)');
+        titulo.addEventListener('click', () => abrirCanto(i));
+        li.appendChild(titulo);
+
+        const tono = document.createElement('span');
+        tono.className = 'tono';
+        tono.textContent = canto.tono ? 'Tono ' + textoTono(canto.tono) : '';
+        li.appendChild(tono);
+
+        if (modificando) {
+            const mandos = document.createElement('div');
+            mandos.className = 'mandosCanto';
+            mandos.append(
+                crearBoton('−', 'Bajar medio tono', () => cambiarTonoCanto(i, -1)),
+                crearBoton('+', 'Subir medio tono', () => cambiarTonoCanto(i, 1)),
+                crearBoton('▲', 'Poner antes', () => moverCanto(i, -1)),
+                crearBoton('▼', 'Poner después', () => moverCanto(i, 1)),
+                crearBoton('✕', 'Quitar de la lista', () => {
+                    l.cantos.splice(i, 1);
+                    guardarLista(l);
+                    pintarCantos();
+                    actualizarBarraCanto();
+                })
+            );
+            li.appendChild(mandos);
+        }
+        ol.appendChild(li);
+    });
+}
+
+function pintarTodas() {
+    const ul = el('cancionesTodas');
+    ul.textContent = '';
+    if (!canciones.size) {
+        mensajeVacio(ul, 'No hay canciones en este aparato. Pulsa «Cargar canciones» y elige los archivos .txt; puedes marcar muchos a la vez.');
+        return;
+    }
+    // Cada palabra buscada debe aparecer en el nombre, en cualquier orden
+    const buscadas = sinTildes(el('buscador').value).split(/\s+/).filter(Boolean);
+    const enLista = new Set(lista() ? lista().cantos.map(c => claveDe(c.nombre)) : []);
+    const visibles = [...canciones.values()]
+        .map(c => ({ cancion: c, ...partirNombre(c.nombre) }))
+        .filter(v => buscadas.every(p => sinTildes(v.numero + ' ' + v.titulo).includes(p)))
+        .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es', { numeric: true }));
+    if (!visibles.length) mensajeVacio(ul, 'Ninguna canción coincide con la búsqueda.');
+
+    visibles.forEach(v => {
+        const li = document.createElement('li');
+        const etiqueta = document.createElement('label'); // pulsar el título también marca
+        etiqueta.className = 'titulo';
+        const cuadradito = document.createElement('input');
+        cuadradito.type = 'checkbox';
+        cuadradito.checked = enLista.has(v.cancion.clave);
+        cuadradito.addEventListener('change', () => {
+            marcarCancion(v.cancion, cuadradito.checked);
+            cuadradito.checked = lista().cantos.some(c => claveDe(c.nombre) === v.cancion.clave);
+        });
+        const nombre = document.createElement('span');
+        nombre.textContent = v.titulo + ' ';
+        const numero = document.createElement('small');
+        numero.textContent = v.numero;
+        nombre.appendChild(numero);
+        etiqueta.append(cuadradito, nombre);
+        li.append(etiqueta, crearBoton('Ver', 'Ver ' + v.titulo, () => abrirCancion(v.cancion)));
+        ul.appendChild(li);
+    });
+}
+
+function mostrarCantos(abierto) {
+    el('cantos').hidden = !abierto;
+    el('app').classList.toggle('viendoCantos', abierto);
+    el('botonCantos').textContent = abierto ? '✖ Cerrar' : '📋 Cantos';
+    avisar('');
+    if (abierto) pintarCantos();
+    else pintarLectura(); // mientras estaba oculta no se podía medir su ancho
+}
+
+function elegirPestana(todas) {
+    el('hojaTodas').hidden = !todas;
+    el('hojaLista').hidden = todas;
+    el('pestanaTodas').setAttribute('aria-selected', todas);
+    el('pestanaLista').setAttribute('aria-selected', !todas);
+    avisar('');
+    pintarCantos();
+}
+
+// --- Cantar la lista --------------------------------------------------
+
+// Abre una canción del cancionero, sin que forme parte de la lista
+function abrirCancion(cancion, posicion = -1, tono = 0) {
+    if (!puedePerderse()) return;
+    ponerCancion(cancion.texto, partirNombre(cancion.nombre).titulo);
+    estado.canto = {
+        nombre: cancion.nombre,
+        original: elementos.textarea.value,
+        posicion: posicion,   // lugar en la lista, o -1
+        tono: tono,           // el que se ve ahora
+        cifrado: '',          // 'M' o 'T' si se ha pedido cambiarlo
+        modificada: false     // true si se ha editado a mano y guardado
+    };
+    componerCanto();
+    ponerVista(true);
+    mostrarCantos(false);
+    actualizarBarraCanto();
+}
+
+function abrirCanto(i) {
+    const canto = lista() && lista().cantos[i];
+    if (!canto) return;
+    const cancion = canciones.get(claveDe(canto.nombre));
+    if (cancion) {
+        abrirCancion(cancion, i, canto.tono);
+    } else {
+        // Se muestra el hueco en vez de saltárselo: así nadie pierde el orden
+        if (!puedePerderse()) return;
+        ponerCancion('', partirNombre(canto.nombre).titulo);
+        ponerVista(true);
+        estado.canto = { nombre: canto.nombre, original: '', posicion: i, tono: canto.tono, cifrado: '', modificada: false, falta: true };
+        elementos.lectura.textContent = 'No tienes esta canción en el aparato.';
+        mostrarCantosFalta();
+    }
+}
+
+function mostrarCantosFalta() {
+    el('cantos').hidden = true;
+    el('app').classList.remove('viendoCantos');
+    el('botonCantos').textContent = '📋 Cantos';
+    actualizarBarraCanto();
+}
+
+// ¿Se ha escrito algo a mano en la canción abierta?
+function cantoEditado() {
+    return estado.canto.modificada || elementos.textarea.value !== estado.textoGuardado;
+}
+
+// Rehace la canción desde el original, en el tono y cifrado pedidos. Al partir
+// siempre del original, los espacios añadidos no se acumulan al probar tonos.
+function componerCanto() {
+    const c = estado.canto;
+    elementos.textarea.value = c.original;
+    if (c.tono !== 0) convertirSinBloquear(c.tono);
+    if (c.cifrado) {
+        estado.cifradoActual = verificarCifrado();
+        if (estado.cifradoActual !== c.cifrado) convertirSinBloquear(0);
+    }
+    quitarErrores();
+    c.modificada = false;
+    estado.textoGuardado = elementos.textarea.value; // cambiar de tono no es "un cambio sin guardar"
+    pintarLectura();
+}
+
+// Como transponer, pero corrige el espaciado sin preguntar: en misa no hay tiempo
+function convertirSinBloquear(ad) {
+    for (let intento = 0; intento < 5; intento++) {
+        const errores = buscarErroresEspaciado(ad);
+        if (!errores.length) break;
+        corregirEspaciadoAutomaticamente(errores);
+    }
+    procesarCancion(ad);
+}
+
+// Barra de abajo: Anterior, lugar en la lista y tono, Siguiente
+function actualizarBarraCanto() {
+    const c = estado.canto;
+    const l = lista();
+    let enLista = false;
+    if (c && l && c.posicion >= 0) {
+        // La lista puede haber cambiado de orden: se busca el lugar actual del canto
+        const esEste = canto => canto && claveDe(canto.nombre) === claveDe(c.nombre);
+        const lugar = esEste(l.cantos[c.posicion]) ? c.posicion : l.cantos.findIndex(esEste);
+        enLista = lugar >= 0;
+        if (enLista) c.posicion = lugar;
+    }
+    el('barraCanto').hidden = !enLista;
+    if (!enLista) return;
+    const tonoLista = l.cantos[c.posicion].tono;
+    el('anterior').disabled = c.posicion === 0;
+    el('siguiente').disabled = c.posicion === l.cantos.length - 1;
+    el('textoCanto').textContent = `${c.posicion + 1} de ${l.cantos.length} · Tono ${textoTono(c.tono)}`;
+    el('cambioTono').hidden = c.tono === tonoLista;
+    el('volverTono').textContent = `↩ Volver a ${textoTono(tonoLista)}`;
+}
+
+function volverAlTono() {
+    if (estado.esAyuda || !puedePerderse()) return;
+    estado.canto.tono = lista().cantos[estado.canto.posicion].tono;
+    componerCanto();
+    actualizarBarraCanto();
+}
+
+// Guarda en la lista el tono que se está viendo
+function fijarTono() {
+    lista().cantos[estado.canto.posicion].tono = estado.canto.tono;
+    guardarLista(lista());
+    actualizarBarraCanto();
+}
+
+// --- Compartir por WhatsApp -------------------------------------------
+
+// La lista se escribe dentro del propio enlace, detrás de "#". Esa parte
+// no se envía al servidor: solo la lee la aplicación al abrirse.
+function enlaceDeLista(l) {
+    const datos = JSON.stringify({ t: l.titulo, c: l.cantos.map(c => [c.nombre, c.tono]) });
+    // Base64 solo admite caracteres simples: antes se pasa a bytes UTF-8 (por las tildes)
+    const binario = String.fromCharCode(...new TextEncoder().encode(datos));
+    const codigo = btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const pagina = location.protocol === 'file:' ? WEB : location.origin + location.pathname;
+    return pagina + '#lista=' + codigo;
+}
+
+// Operación contraria. Devuelve null si el enlace está cortado o no es válido.
+function listaDeEnlace(hash) {
+    const m = hash.match(/^#lista=([\w-]+)$/);
+    if (!m) return null;
+    try {
+        const binario = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+        const bytes = Uint8Array.from(binario, ch => ch.charCodeAt(0));
+        const datos = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        const cantos = datos.c.slice(0, MAX_CANTOS).map(([nombre, tono]) => ({
+            nombre: String(nombre).slice(0, 200),
+            tono: Number.isInteger(tono) ? tono % 12 : 0
+        }));
+        const titulo = String(datos.t).trim().slice(0, 80);
+        return titulo && cantos.length ? { titulo, cantos } : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+async function compartirLista() {
+    const l = lista();
+    const mensaje = `${l.titulo}\n\n` +
+        l.cantos.map((c, i) => `${i + 1}. ${partirNombre(c.nombre).titulo}` +
+            (c.tono ? ` (tono ${textoTono(c.tono)})` : '')).join('\n') +
+        `\n\nAbrir la lista:\n${enlaceDeLista(l)}`;
+    if (esPantallaTactil && navigator.share) {
+        // En el móvil se abre el menú de compartir, con WhatsApp entre las opciones
+        try {
+            await navigator.share({ text: mensaje });
+            return;
+        } catch (e) {
+            if (e.name === 'AbortError') return; // se ha cerrado el menú sin elegir
+        }
+    }
+    try {
+        await navigator.clipboard.writeText(mensaje);
+        avisar('Mensaje copiado: pégalo en WhatsApp con Ctrl+V.');
+    } catch (e) {
+        window.prompt('Copia este enlace (Ctrl+C):', enlaceDeLista(l));
+    }
+}
+
+// Al abrir un enlace compartido, guarda su lista y la muestra
+function recibirLista() {
+    if (!location.hash.startsWith('#lista=')) return;
+    const recibida = listaDeEnlace(location.hash);
+    // Se quita del enlace para que, al recargar, no vuelva a preguntar
+    history.replaceState(null, '', location.pathname + location.search);
+    elegirPestana(false);
+    mostrarCantos(true);
+    if (!recibida) {
+        avisar('El enlace de la lista está incompleto. Pide que te lo envíen otra vez.', true);
+        return;
+    }
+    const mia = listas.get(recibida.titulo);
+    const cambia = mia && JSON.stringify(mia.cantos) !== JSON.stringify(recibida.cantos);
+    if (cambia && !window.confirm(`Ya tienes la lista «${recibida.titulo}». ¿Sustituirla por la que te han enviado?`)) {
+        activarLista(recibida.titulo);
+        pintarCantos();
+        return;
+    }
+    modificando = false;
+    activarLista(recibida.titulo);
+    guardarLista(recibida);
+    pintarCantos();
+    const faltan = recibida.cantos.filter(c => !canciones.has(claveDe(c.nombre))).length;
+    avisar(faltan ? `Lista recibida. Canciones que te faltan: ${faltan}. Cárgalas en «Todas las canciones».`
+        : 'Lista recibida. Tienes todas las canciones.', faltan > 0);
+}
+
+// --- Arranque y botones de esta sección -------------------------------
+
+async function iniciarCantos() {
+    try {
+        await abrirBase();
+        const leer = almacen => promesa(baseDatos.transaction(almacen).objectStore(almacen).getAll());
+        (await leer('canciones')).forEach(c => canciones.set(c.clave, c));
+        (await leer('listas')).forEach(l => listas.set(l.titulo, l));
+    } catch (e) {
+        baseDatos = null; // se puede usar, pero sin guardar
+    }
+    let ultima = '';
+    try { ultima = localStorage.getItem('transpose.lista') || ''; } catch (e) { }
+    listaActiva = listas.has(ultima) ? ultima : [...listas.keys()].pop() || '';
+    elegirPestana(!canciones.size);
+    recibirLista();
+}
+
+el('botonCantos').addEventListener('click', () => mostrarCantos(el('cantos').hidden));
+el('pestanaLista').addEventListener('click', () => elegirPestana(false));
+el('pestanaTodas').addEventListener('click', () => elegirPestana(true));
+el('elegirLista').addEventListener('change', (e) => {
+    activarLista(e.target.value);
+    pintarCantos();
+    actualizarBarraCanto();
+});
+el('compartirLista').addEventListener('click', compartirLista);
+el('modificarLista').addEventListener('click', () => { modificando = !modificando; pintarLista(); });
+el('nombreLista').addEventListener('change', renombrarLista);
+el('nuevaLista').addEventListener('click', () => { crearLista(); pintarCantos(); actualizarBarraCanto(); });
+el('borrarLista').addEventListener('click', () => { borrarLista(); actualizarBarraCanto(); });
+el('cargarCanciones').addEventListener('click', () => el('cargarInput').click());
+el('cargarInput').addEventListener('change', cargarCanciones);
+el('vaciarCancionero').addEventListener('click', vaciarCancionero);
+el('buscador').addEventListener('input', pintarTodas);
+el('anterior').addEventListener('click', () => abrirCanto(estado.canto.posicion - 1));
+el('siguiente').addEventListener('click', () => abrirCanto(estado.canto.posicion + 1));
+el('volverTono').addEventListener('click', volverAlTono);
+el('fijarTono').addEventListener('click', fijarTono);
+window.addEventListener('hashchange', recibirLista); // enlace pulsado con la página ya abierta
+
+// =====================================================================
+//  13. BOTONES   [V5: los cinco últimos bloques son nuevos]
 // =====================================================================
 document.getElementById('fileInputButton').addEventListener('click', () => elementos.fileInput.click());
 elementos.fileInput.addEventListener('change', cargarArchivo);
@@ -1187,6 +1937,9 @@ window.addEventListener('resize', () => {
 // [V5] Al arrancar: editor vacío y el último tamaño de letra usado
 ponerVista(false);
 ponerTamanoLetra(tamanoGuardado() || (window.innerWidth < 600 ? 16 : 20));
+
+// [V7] Leer las canciones y listas guardadas (va al final: necesita todo lo anterior)
+iniciarCantos();
 
 // [V6] Uso sin conexión: la primera visita guarda la aplicación en el aparato (ver sw.js).
 // Solo funciona desde la web; si se abre como archivo local, no hace falta.

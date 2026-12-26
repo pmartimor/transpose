@@ -11,11 +11,18 @@ Aplicación web para subir o bajar de tono los acordes de una canción, pensada 
 - Mantiene cada acorde sobre su sílaba. Si no cabe, avisa y ofrece corregir el espaciado.
 - Muestra la canción ajustada a la pantalla, con letra ampliable.
 - Permite editar, guardar e imprimir.
+- Guarda un cancionero en el propio aparato, con buscador.
+- Prepara listas de cantos ordenadas, cada uno en su tono, y pasa de uno a otro con un botón.
+- Comparte la lista con un enlace, por ejemplo por WhatsApp.
 - Funciona sin conexión después de la primera visita.
 
 ## Privacidad
 
 Las canciones se leen y se guardan en el propio aparato. No se envían a ningún sitio.
+
+El enlace de una lista contiene solo su nombre, los títulos y los tonos, nunca la letra. Quien lo recibe necesita tener las canciones en su aparato, con los mismos nombres de archivo.
+
+Este repositorio no incluye canciones, porque pueden tener derechos de autor.
 
 ## Formato de las canciones
 
